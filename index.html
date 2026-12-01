@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Autopilot Flight Sim</title>
+<style>
+  :root{--bg:#0b0e12;--panel:#1b212a;--edge:#303a47;--txt:#e6edf3;--dim:#8b98a8;--grn:#35e06f;--mag:#ff5cf0;--amb:#ffb52e;--red:#ff4747;--cyn:#4fd8ff}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font:14px system-ui,sans-serif;padding:10px;-webkit-user-select:none;user-select:none}
+  main{max-width:1100px;margin:auto;display:grid;gap:10px}
+  h1{font-size:16px;letter-spacing:2px;text-transform:uppercase}
+  .card{background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:10px}
+  .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  button,select{font:600 13px system-ui,sans-serif;color:var(--txt);background:#2a333f;border:1px solid #465364;border-radius:6px;padding:9px 12px;cursor:pointer;touch-action:manipulation}
+  button:active{transform:translateY(1px)}
+  button.on{background:#0f5a2c;border-color:var(--grn)}
+  button.arm{background:#5a420f;border-color:var(--amb)}
+  .mcp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .win{background:#10141a;border:1px solid var(--edge);border-radius:8px;padding:8px;text-align:center}
+  .win label{color:var(--dim);font-size:11px;letter-spacing:1px}
+  .win input{width:100%;background:#000;border:1px solid #333;border-radius:4px;color:var(--amb);font:700 26px ui-monospace,monospace;text-align:center;margin:4px 0;padding:2px}
+  .win .step{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .win .step button{padding:7px 0}
+  .win .sel{width:100%;margin-top:6px}
+  .win.pending .sel{background:var(--amb);color:#000;border-color:var(--amb);animation:pulse 1s infinite}
+  .win small{display:block;margin-top:5px;color:var(--mag);font:600 12px ui-monospace,monospace}
+  @keyframes pulse{50%{filter:brightness(1.35)}}
+  .screens{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  canvas{width:100%;aspect-ratio:1/1;background:#000;border-radius:10px;border:1px solid var(--edge);display:block}
+  #msg{min-height:22px;font:700 14px ui-monospace,monospace;color:var(--cyn)}
+  #msg.bad{color:var(--red)} #msg.warn{color:var(--amb)}
+  input[type=range]{flex:1;min-width:110px;accent-color:var(--grn)}
+  input.num{width:100px;background:#000;color:var(--txt);border:1px solid #465364;border-radius:6px;padding:8px;font:13px ui-monospace,monospace}
+  .lbl{color:var(--dim);font-size:12px;min-width:64px}
+  #wps{margin-top:6px;font:12px ui-monospace,monospace;color:var(--dim);line-height:1.7}
+  details summary{cursor:pointer;font-weight:600}
+  details p{color:var(--dim);margin-top:8px;line-height:1.6}
+  @media(max-width:700px){.mcp{grid-template-columns:1fr 1fr}.screens{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <div class="row" style="justify-content:space-between">
+    <h1>✈ Autopilot Flight Sim</h1>
+    <div class="row">
+      <button id="pause">Pause</button>
+      <select id="rate" aria-label="Sim speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select>
+      <button id="sound">Sound off</button>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="mcp" id="mcp"></div>
+    <div class="row" style="margin-top:8px">
+      <button id="ap">AP</button><button id="at">A/THR</button>
+      <button id="hdgMode">HDG</button><button id="lnav">LNAV</button><button id="app">APPR</button>
+      <button id="selAll">SELECT ALL</button><button id="sync">SYNC</button>
+    </div>
+  </section>
+
+  <div id="msg" role="status"></div>
+
+  <section class="screens">
+    <canvas id="pfd" width="600" height="600" aria-label="Primary flight display"></canvas>
+    <canvas id="nd" width="600" height="600" aria-label="Navigation map. Tap to add a waypoint"></canvas>
+  </section>
+
+  <section class="card">
+    <div class="row"><span class="lbl">Throttle</span><input type="range" id="thr" min="0" max="100"><b id="thrV"></b></div>
+    <div class="row" style="margin-top:8px">
+      <button id="flapUp">Flaps −</button><button id="flapDn">Flaps +</button>
+      <button id="gear">Gear</button><button id="spd">Speedbrake</button>
+      <button id="copilot">Auto flaps/gear</button><button id="toga">TAKEOFF / GO AROUND</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <span class="lbl">Hand fly</span>
+      <button data-fly="left">◀ Bank</button><button data-fly="right">Bank ▶</button>
+      <button data-fly="up">▲ Nose up</button><button data-fly="down">▼ Nose down</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <span class="lbl">Scenario</span>
+      <button data-scn="cruise">Cruise</button><button data-scn="approach">Approach</button><button data-scn="runway">On runway</button>
+      <button id="zoomIn">Map +</button><button id="zoomOut">Map −</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <span class="lbl">Wind</span>
+      <input class="num" id="wdir" type="number" min="0" max="360" value="300" aria-label="Wind direction"> °
+      <input class="num" id="wspd" type="number" min="0" max="60" value="10" aria-label="Wind speed"> kt
+    </div>
+    <div class="row" style="margin-top:8px">
+      <span class="lbl">Waypoint</span>
+      <input class="num" id="wlat" type="number" step="0.001" placeholder="Lat" aria-label="Latitude">
+      <input class="num" id="wlon" type="number" step="0.001" placeholder="Lon" aria-label="Longitude">
+      <button id="addWp">Add</button><button id="clrWp">Clear route</button>
+    </div>
+    <div id="wps"></div>
+  </section>
+
+  <details class="card">
+    <summary>How to fly</summary>
+    <p><b>Dial and select:</b> change a value with − / + or type it. It stays amber until you press <b>SEL</b>; only then does the autopilot use it (magenta).<br>
+    <b>LNAV:</b> follows your route. Tap the map or enter lat/long to add points.<br>
+    <b>Autoland:</b> choose Approach, press <b>APPR</b>. It captures the localiser, then the glideslope, flares and brakes. Select a speed near 140.<br>
+    <b>Takeoff:</b> choose On runway, press <b>TAKEOFF</b>. The autopilot engages at 400 ft.<br>
+    <b>Keys:</b> arrows hand fly (disconnects AP), W/S throttle, F/R flaps, G gear, A autopilot, Enter select all, Space pause.<br>
+    This is a simplified game model, not a training tool.</p>
+  </details>
+</main>
+
+<script id="sim">
+/* ===== SIM CORE (no DOM) ===== */
+const D2R = Math.PI/180, R2D = 180/Math.PI;
+const RWY = {lat:51.4650, lon:-0.4340, crs:270, len:2.0};       // threshold, course, length (nm)
+const STALL = [150,135,125,118,112,105], VFE = [350,250,230,210,190,175];
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const wrap = a => ((a%360)+360)%360;
+const diff = (a,b) => ((a-b+540)%360)-180;
+const slew = (v,t,r) => v + clamp(t-v, -r, r);
+// local flat-earth coords in nm, relative to the runway threshold
+const toXY = (lat,lon) => ({x:(lon-RWY.lon)*60*Math.cos(RWY.lat*D2R), y:(lat-RWY.lat)*60});
+const toLL = (x,y) => ({lat:RWY.lat+y/60, lon:RWY.lon+x/(60*Math.cos(RWY.lat*D2R))});
+
+const FIELDS = {
+  spd:{name:'SPEED kt', min:110, max:340, step:5},
+  hdg:{name:'HEADING °', min:0,  max:359, step:5},
+  alt:{name:'ALTITUDE ft', min:0, max:40000, step:500},
+  vs: {name:'V/S ft/min', min:100, max:4000, step:100}
+};
+const S = {}, sel = {}, tgt = {};
+let wind = {dir:300, spd:10}, route = [];
+
+function say(text, level=''){ S.msg = text; S.level = level; }
+
+function reset(name){
+  const scn = {
+    cruise:  {x:18, y:9,  alt:6000, hdg:270, ias:250, thr:.45, flaps:0, gear:false, ground:false, v:{spd:250,hdg:270,alt:6000,vs:1800}},
+    approach:{x:15, y:3,  alt:3000, hdg:245, ias:180, thr:.35, flaps:1, gear:false, ground:false, v:{spd:160,hdg:245,alt:3000,vs:1000}},
+    runway:  {x:-.05,y:0, alt:0,    hdg:270, ias:0,   thr:0,   flaps:2, gear:true,  ground:true,  v:{spd:210,hdg:270,alt:5000,vs:2000}}
+  }[name];
+  Object.assign(S, {x:scn.x, y:scn.y, alt:scn.alt, hdg:scn.hdg, ias:scn.ias, thr:scn.thr, flaps:scn.flaps, gear:scn.gear,
+    ground:scn.ground, vs:0, bank:0, pitch:0, ap:!scn.ground, at:!scn.ground, lat:'HDG', vert:'ALT', loc:'', gs:'',
+    brake:false, copilot:true, phase:'fly', toga:false, wp:0, trail:[], trailT:0, gsp:scn.ias, trk:scn.hdg, fly:{}, msg:'', level:''});
+  Object.assign(sel, scn.v); Object.assign(tgt, scn.v);
+  say(name==='runway' ? 'READY — press TAKEOFF' : name==='approach' ? 'Press APPR to autoland' : 'Autopilot engaged');
+}
+
+function select(k){ tgt[k] = sel[k]; if(k==='hdg' && S.loc!=='CAP'){ S.lat='HDG'; S.loc=''; S.gs=''; } 
+  if((k==='alt'||k==='vs') && S.gs==='CAP'){ S.gs=''; S.loc=''; S.lat='HDG'; tgt.hdg = sel.hdg = Math.round(S.hdg)%360; say('Approach cancelled','warn'); } }
+
+function toggleAP(){
+  if(S.phase!=='fly') return;
+  if(!S.ap && S.ground){ say('AP unavailable on the ground','warn'); return; }
+  S.ap = !S.ap; S.toga = false;
+  say(S.ap ? 'Autopilot engaged' : 'AUTOPILOT DISCONNECT', S.ap?'':'warn');
+}
+
+function setMode(m){
+  if(m==='APP'){
+    if(S.loc){ S.loc=''; S.gs=''; S.lat='HDG'; say('Approach disarmed'); }
+    else if(!S.ground){ S.loc='ARM'; S.gs='ARM'; say('Approach armed'); }
+  } else if(m==='LNAV'){
+    if(!route.length){ say('Add a waypoint first (tap the map)','warn'); return; }
+    S.lat='LNAV'; S.loc=''; S.gs=''; if(S.wp>=route.length) S.wp=0; say('LNAV engaged');
+  } else { S.lat='HDG'; S.loc=''; S.gs=''; say('Heading mode'); }
+}
+
+function takeoffOrGoAround(){
+  if(S.phase!=='fly') return;
+  S.toga = true; S.thr = 1; S.loc=''; S.gs=''; S.lat='HDG'; S.brake=false;
+  tgt.hdg = sel.hdg = Math.round(S.ground ? RWY.crs : S.hdg)%360;
+  if(sel.alt < S.alt+1500) sel.alt = Math.min(40000, Math.ceil((S.alt+2000)/500)*500);
+  tgt.alt = sel.alt; tgt.vs = sel.vs = 2000; tgt.spd = sel.spd = 210;
+  if(!S.ground){ S.ap = true; S.at = true; S.toga = false; S.gear = false; S.flaps = Math.min(S.flaps,2); say('GO AROUND'); }
+  else say('Takeoff thrust');
+}
+
+// wind fades out near the ground so crosswind landings stay playable
+const windFactor = () => clamp((S.alt-30)/400, 0, 1);
+function windComponents(){
+  const w = windFactor();
+  return {x:-Math.sin(wind.dir*D2R)*wind.spd*w, y:-Math.cos(wind.dir*D2R)*wind.spd*w};
+}
+// heading needed to fly a given ground track
+function headingFor(track){
+  const tas = Math.max(80, S.ias*(1+S.alt*0.000017));
+  const cross = windFactor()*wind.spd*Math.sin((wind.dir-track)*D2R);
+  return wrap(track + Math.asin(clamp(cross/tas,-.5,.5))*R2D);
+}
+function runwayPos(){
+  const c = RWY.crs*D2R, dx = Math.sin(c), dy = Math.cos(c);
+  return {along: -(S.x*dx + S.y*dy), cross: S.x*dy - S.y*dx};   // along>0: before threshold; cross>0: right of centreline
+}
+
+function lateral(){
+  if(S.loc==='CAP' && S.gs==='ARM' && runwayPos().along<1.5){ S.loc=S.gs=''; takeoffOrGoAround(); say('Too high or close — going around','warn'); return tgt.hdg; }
+  if(S.loc){
+    const r = runwayPos();
+    if(S.loc==='ARM' && r.along>3 && Math.abs(r.cross) < Math.max(1.2, r.along*.16) && Math.abs(diff(S.hdg,RWY.crs))<100){
+      S.loc='CAP'; say('Localiser captured');
+    }
+    if(S.loc==='CAP'){
+      const ang = Math.atan(r.cross/clamp(r.along*.18, .45, 1.5))*R2D;
+      return headingFor(RWY.crs - clamp(ang,-40,40));
+    }
+  }
+  if(S.lat==='LNAV' && route.length){
+    let p = toXY(route[S.wp].lat, route[S.wp].lon);
+    if(Math.hypot(p.x-S.x, p.y-S.y) < clamp(S.gsp/250, .4, 1.5)){
+      if(S.wp < route.length-1){ S.wp++; p = toXY(route[S.wp].lat, route[S.wp].lon); say('Next waypoint WP'+(S.wp+1)); }
+      else { S.lat='HDG'; tgt.hdg = sel.hdg = Math.round(S.hdg)%360; say('End of route — holding heading'); return tgt.hdg; }
+    }
+    return headingFor(wrap(Math.atan2(p.x-S.x, p.y-S.y)*R2D));
+  }
+  return tgt.hdg;
+}
+
+function vertical(){
+  if(S.gs){
+    const r = runwayPos(), path = r.along*6076*Math.tan(3*D2R) + 40;
+    if(S.gs==='ARM' && S.loc==='CAP' && r.along>1.5 && S.alt-path>-120 && S.alt-path<700){ S.gs='CAP'; say('Glideslope captured'); }
+    if(S.gs==='CAP'){
+      if(S.alt<50) return -(S.alt*6 + 130);                        // flare
+      return clamp(-S.gsp*101.27*Math.tan(3*D2R) + (path-S.alt)*7, -1800, 500);
+    }
+  }
+  return clamp((tgt.alt - S.alt)*6, -tgt.vs, tgt.vs);
+}
+
+function copilot(){
+  if(!S.copilot || S.ground) return;
+  const wanted = S.loc ? Math.min(sel.spd, tgt.spd) : tgt.spd;
+  let f = wanted>=210 ? 0 : wanted>=190 ? 1 : wanted>=175 ? 2 : wanted>=160 ? 3 : wanted>=150 ? 4 : 5;
+  if(S.gs==='CAP' && S.alt<2000){ f = 5; S.gear = true; if(tgt.spd>145){ tgt.spd = sel.spd = 140; S.at = true; } }
+  if(S.toga) return;
+  if(f>S.flaps && S.ias < VFE[S.flaps+1]-3) S.flaps++;
+  if(f<S.flaps && S.ias > STALL[S.flaps-1]+15) S.flaps--;
+  if(!S.loc && S.alt>1000 && S.vs>300) S.gear = false;
+}
+
+function touchdown(){
+  const r = runwayPos();
+  const bad = !S.gear ? 'gear was up' : S.vs < -800 ? 'sink rate too high' : Math.abs(S.bank)>8 ? 'wing strike' :
+    (Math.abs(r.cross)>.03 || r.along>.05 || r.along<-RWY.len) ? 'off the runway' :
+    Math.abs(diff(S.hdg,RWY.crs))>20 ? 'landed sideways' : S.ias>190 ? 'far too fast' : '';
+  const rate = Math.round(-S.vs);
+  S.alt = 0; S.vs = 0; S.ground = true; S.bank = 0;
+  if(bad){ S.phase='crash'; S.ap=S.at=false; S.ias=0; say('CRASH — '+bad+'. Pick a scenario to retry','bad'); }
+  else { S.phase='fly'; S.rollout = true; S.thr = 0; S.at = false; S.toga = false; S.hdg = RWY.crs;
+    say('TOUCHDOWN '+rate+' ft/min — '+(rate<200?'butter!':rate<450?'good landing':'firm one')); }
+}
+
+function step(dt){
+  if(S.phase!=='fly') return;
+  copilot();
+  const tas = Math.max(1, S.ias*(1+S.alt*0.000017));
+  const sinG = S.ground ? 0 : clamp(S.vs/(Math.max(tas,80)*101.27), -.4, .4);
+  const drag = 0.4 + 1.7*(S.ias/340)**2 + S.flaps*.17 + (S.gear?.45:0) + (S.brake?1.3:0) + Math.abs(S.bank)*.006;
+
+  // autothrottle
+  if(S.at && !S.ground && !S.toga){
+    const acc = clamp((tgt.spd - S.ias)*.15, -1.8, 1.8);
+    S.thr = slew(S.thr, clamp((drag + sinG*19.06 + acc)/4.2, 0, 1), .35*dt);
+  }
+
+  if(S.ground){
+    const friction = S.ias>0 ? (S.rollout ? 4.5 : S.brake ? 4 : .35) : 0;
+    S.ias = Math.max(0, S.ias + (S.thr*5 - (S.ias>1?drag*.5:0) - friction)*dt);
+    S.bank = 0; S.vs = 0;
+    const r = runwayPos();
+    if(S.ias>1) S.hdg = wrap(S.hdg + clamp(diff(RWY.crs - clamp(r.cross*900,-12,12), S.hdg), -4*dt, 4*dt));
+    if(S.ias>30 && (r.along < -RWY.len || Math.abs(r.cross)>.04)){ S.phase='crash'; S.ias=0; say('CRASH — ran off the runway','bad'); return; }
+    if(S.rollout && S.ias<1){ S.rollout=false; S.loc=S.gs=''; S.ap=false; say('Stopped. Nice one — press TAKEOFF to go again'); }
+    if(S.rollout && S.thr>.6) S.rollout=false;
+    S.pitch = slew(S.pitch, 0, 3*dt);
+    if((S.toga && S.ias>=STALL[S.flaps]+12) || (S.fly.up && S.ias>=STALL[S.flaps]+8)){ S.ground=false; S.rollout=false; S.alt=1; S.vs=400; say('Airborne'); }
+  } else {
+    S.ias = clamp(S.ias + (S.thr*4.2 - drag - sinG*19.06)*dt, 60, 420);
+    let bankCmd, vsCmd, vsRate = 500;
+    if(S.ap){
+      bankCmd = clamp(diff(lateral(), S.hdg)*1.6, -28, 28);
+      vsCmd = vertical();
+      if(S.ias < STALL[S.flaps]+8) vsCmd = Math.min(vsCmd, (S.ias - STALL[S.flaps]-8)*120);  // speed protection
+      if(S.gs==='CAP' && S.alt<60) vsRate = 400;
+    } else if(S.toga){
+      bankCmd = 0; vsCmd = 2000;
+      if(S.alt>35) S.gear = false;
+      if(S.alt>400){ S.toga=false; S.ap=true; S.at=true; say('Autopilot engaged'); }
+    } else {
+      const f = S.fly;
+      bankCmd = f.left ? -30 : f.right ? 30 : Math.abs(S.bank)<6 ? 0 : S.bank;
+      vsCmd = f.up ? Math.min(4000, S.vs+700) : f.down ? Math.max(-4000, S.vs-700) : S.vs;
+    }
+    if(S.ias < STALL[S.flaps]){ vsCmd = -3500; vsRate = 900; }
+    S.bank = slew(S.bank, bankCmd, 7*dt);
+    S.vs = slew(S.vs, vsCmd, vsRate*dt);
+    S.hdg = wrap(S.hdg + 1091*Math.tan(S.bank*D2R)/Math.max(tas,80)*dt);
+    S.alt = Math.min(41000, S.alt + S.vs/60*dt);
+    const aoa = clamp(2.2*(220/Math.max(S.ias,90))**2 - S.flaps*.6, 0, 12);
+    S.pitch = slew(S.pitch, Math.asin(clamp(S.vs/(Math.max(tas,80)*101.27),-.5,.5))*R2D + aoa, 4*dt);
+    if(S.alt<=0) touchdown();
+  }
+
+  const w = S.ground ? {x:0,y:0} : windComponents();
+  const vx = Math.sin(S.hdg*D2R)*(S.ground?S.ias:tas) + w.x, vy = Math.cos(S.hdg*D2R)*(S.ground?S.ias:tas) + w.y;
+  S.x += vx/3600*dt; S.y += vy/3600*dt;
+  S.gsp = Math.hypot(vx,vy); if(S.gsp>1) S.trk = wrap(Math.atan2(vx,vy)*R2D);
+  S.trailT += dt;
+  if(S.trailT>3){ S.trailT=0; S.trail.push({x:S.x,y:S.y}); if(S.trail.length>500) S.trail.shift(); }
+}
+
+function warnings(){
+  if(S.phase!=='fly' || S.ground) return '';
+  if(S.ias < STALL[S.flaps]+3) return 'STALL';
+  if(S.ias > VFE[S.flaps]+5) return S.flaps ? 'FLAP OVERSPEED' : 'OVERSPEED';
+  if(S.alt<800 && !S.gear && S.vs<-200) return 'TOO LOW — GEAR';
+  if(S.alt<1500 && S.vs < -2200) return 'SINK RATE';
+  if(Math.abs(S.bank)>35) return 'BANK ANGLE';
+  return '';
+}
+reset('cruise');
+</script>
+
+<script>
+/* ===== UI ===== */
+const $ = id => document.getElementById(id);
+let paused = false, soundOn = false, zoom = 24, audio = null;
+
+// autopilot windows
+for(const [k,f] of Object.entries(FIELDS)){
+  const el = document.createElement('div'); el.className='win'; el.id='win-'+k;
+  el.innerHTML = `<label for="in-${k}">${f.name}</label><input id="in-${k}" type="number" inputmode="numeric">
+    <div class="step"><button data-d="-1" aria-label="Decrease">−</button><button data-d="1" aria-label="Increase">+</button></div>
+    <button class="sel">SEL</button><small></small>`;
+  $('mcp').appendChild(el);
+  const input = el.querySelector('input');
+  const set = v => { sel[k] = k==='hdg' ? wrap(Math.round(v))%360 : clamp(Math.round(v), f.min, f.max); input.value = sel[k]; };
+  input.onchange = () => set(input.value==='' ? sel[k] : +input.value);
+  input.onkeydown = e => { if(e.key==='Enter'){ input.onchange(); select(k); input.blur(); } };
+  el.querySelectorAll('[data-d]').forEach(b => hold(b, () => set(sel[k] + f.step*+b.dataset.d)));
+  el.querySelector('.sel').onclick = () => { select(k); say(f.name.split(' ')[0]+' '+tgt[k]+' selected'); beep(880,.05); };
+}
+// press-and-hold repeat
+function hold(btn, fn){
+  let t, i;
+  const stop = () => { clearTimeout(t); clearInterval(i); };
+  btn.addEventListener('pointerdown', () => { stop(); fn(); t = setTimeout(() => i = setInterval(fn, 80), 400); });
+  ['pointerup','pointerleave','pointercancel'].forEach(e => btn.addEventListener(e, stop));
+  btn.addEventListener('click', e => { if(e.detail===0) fn(); });   // keyboard activation
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+const selectAll = () => { for(const k in FIELDS) if(sel[k]!==tgt[k]) select(k); beep(880,.05); };
+$('selAll').onclick = selectAll;
+$('sync').onclick = () => { Object.assign(sel,{spd:clamp(Math.round(S.ias),110,340), hdg:Math.round(S.hdg)%360, alt:clamp(Math.round(S.alt/100)*100,0,40000)}); say('Windows synced — press SEL to apply'); };
+$('ap').onclick = () => { toggleAP(); beep(S.ap?660:300,.2); };
+$('at').onclick = () => { if(S.ground){ say('A/THR unavailable on the ground','warn'); return; } S.at = !S.at; say('Autothrottle '+(S.at?'on':'off')); };
+$('hdgMode').onclick = () => setMode('HDG');
+$('lnav').onclick = () => setMode('LNAV');
+$('app').onclick = () => setMode('APP');
+$('thr').oninput = e => { S.at = false; S.thr = e.target.value/100; };
+const flaps = d => { S.copilot = false; S.flaps = clamp(S.flaps+d,0,5); };
+$('flapUp').onclick = () => flaps(-1);
+$('flapDn').onclick = () => flaps(1);
+const gear = () => { if(S.ground) return say('Gear locked on ground','warn'); S.copilot=false; S.gear=!S.gear; };
+$('gear').onclick = gear;
+$('spd').onclick = () => S.brake = !S.brake;
+$('copilot').onclick = () => S.copilot = !S.copilot;
+$('toga').onclick = takeoffOrGoAround;
+$('pause').onclick = () => { paused = !paused; $('pause').textContent = paused?'Resume':'Pause'; };
+$('sound').onclick = () => { soundOn = !soundOn; $('sound').textContent = soundOn?'Sound on':'Sound off';
+  if(soundOn){ audio = audio || new (window.AudioContext||window.webkitAudioContext)(); audio.resume(); beep(660,.1); } };
+function beep(freq,dur){
+  if(!soundOn||!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.value = freq; g.gain.value = .06; o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime+dur);
+}
+
+function hand(dir, on){
+  if(on && S.ap){ toggleAP(); beep(300,.3); }
+  S.fly[dir] = on;
+}
+document.querySelectorAll('[data-fly]').forEach(b => {
+  const d = b.dataset.fly;
+  b.addEventListener('pointerdown', () => hand(d,true));
+  ['pointerup','pointerleave','pointercancel'].forEach(e => b.addEventListener(e, () => hand(d,false)));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+const ARROWS = {ArrowLeft:'left', ArrowRight:'right', ArrowUp:'down', ArrowDown:'up'};   // stick style: down pulls up
+addEventListener('keydown', e => {
+  if(/INPUT|SELECT/.test(e.target.tagName)) return;
+  if(ARROWS[e.key]){ e.preventDefault(); hand(ARROWS[e.key], true); return; }
+  const k = e.key.toLowerCase();
+  if(k===' '){ e.preventDefault(); if(!e.repeat) $('pause').click(); }
+  else if(k==='w'||k==='s'){ S.at=false; S.thr = clamp(S.thr+(k==='w'?.05:-.05),0,1); }
+  else if(k==='f') flaps(1); else if(k==='r') flaps(-1);
+  else if(k==='g') gear(); else if(k==='a') toggleAP();
+  else if(k==='enter' && e.target.tagName!=='BUTTON') selectAll();
+});
+addEventListener('keyup', e => { if(ARROWS[e.key]) S.fly[ARROWS[e.key]] = false; });
+addEventListener('blur', () => S.fly = {});
+
+function syncInputs(){ for(const k in FIELDS) $('in-'+k).value = sel[k]; }
+document.querySelectorAll('[data-scn]').forEach(b => b.onclick = () => { reset(b.dataset.scn); syncInputs(); });
+$('zoomIn').onclick = () => zoom = Math.max(1.5, zoom/2);
+$('zoomOut').onclick = () => zoom = Math.min(96, zoom*2);
+const readWind = () => wind = {dir:wrap(+$('wdir').value||0), spd:clamp(+$('wspd').value||0,0,60)};
+$('wdir').onchange = $('wspd').onchange = readWind;
+
+function listWps(){
+  $('wps').innerHTML = route.length ? route.map((w,i) => `WP${i+1}&nbsp; ${w.lat.toFixed(4)}, ${w.lon.toFixed(4)}`).join('<br>') : 'No route. Tap the map to add points.';
+}
+function addWp(lat,lon){ route.push({lat,lon}); listWps(); }
+$('addWp').onclick = () => {
+  const a = $('wlat').value, o = $('wlon').value;
+  if(a===''||o===''||Math.abs(+a)>85||Math.abs(+o)>180) return say('Enter a valid latitude and longitude','warn');
+  addWp(+a,+o); $('wlat').value = $('wlon').value = '';
+};
+$('clrWp').onclick = () => { route = []; S.wp = 0; if(S.lat==='LNAV'){ S.lat='HDG'; tgt.hdg = sel.hdg = Math.round(S.hdg)%360; syncInputs(); } listWps(); };
+$('nd').addEventListener('click', e => {
+  const r = $('nd').getBoundingClientRect(), k = zoom/600;
+  const px = (e.clientX-r.left)/r.width*600, py = (e.clientY-r.top)/r.height*600;
+  const p = toLL(S.x+(px-300)*k, S.y-(py-300)*k); addWp(p.lat,p.lon);
+});
+
+/* ===== DRAWING ===== */
+const P = $('pfd').getContext('2d'), N = $('nd').getContext('2d');
+function text(c,t,x,y,col='#fff',size=18,align='center'){
+  c.fillStyle=col; c.font=`bold ${size}px ui-monospace,monospace`; c.textAlign=align; c.textBaseline='middle'; c.fillText(t,x,y);
+}
+function line(c,x1,y1,x2,y2,col='#fff',w=2){ c.strokeStyle=col; c.lineWidth=w; c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke(); }
+function box(c,x,y,w,h,fill,stroke){ c.fillStyle=fill; c.fillRect(x,y,w,h); if(stroke){ c.strokeStyle=stroke; c.lineWidth=2; c.strokeRect(x,y,w,h); } }
+
+function tape(x, val, bug, major, pxPer, left){
+  P.save(); P.beginPath(); P.rect(x,70,90,420); P.clip();
+  box(P,x,70,90,420,'rgba(30,36,44,.92)');
+  const minor = major/2;
+  for(let v=Math.ceil((val-220/pxPer)/minor)*minor; v<=val+220/pxPer; v+=minor){
+    if(v<0) continue;
+    const y = 280-(v-val)*pxPer;
+    line(P, left?x+78:x, y, left?x+90:x+12, y);
+    if(v%major===0) text(P, v, x+45, y, '#fff', 17);
+  }
+  const by = clamp(280-(bug-val)*pxPer, 70, 490);
+  box(P, left?x+80:x, by-9, 10, 18, '#ff5cf0');
+  P.restore();
+  box(P,x,262,90,36,'#000','#fff'); text(P, Math.round(val), x+45, 281, '#35e06f', 22);
+  text(P, bug, x+45, 52, '#ff5cf0', 20);
+}
+
+function drawPFD(){
+  P.clearRect(0,0,600,600);
+  // attitude
+  P.save(); P.beginPath(); P.rect(110,70,360,420); P.clip();
+  P.translate(290,280); P.rotate(-S.bank*D2R);
+  const o = S.pitch*8;
+  box(P,-500,-900+o,1000,900,'#1b6fc4'); box(P,-500,o,1000,900,'#7a5229'); line(P,-500,o,500,o);
+  for(let p=-30;p<=30;p+=5){ if(!p) continue; const y=o-p*8, w=p%10?25:55;
+    line(P,-w,y,w,y); if(p%10===0){ text(P,Math.abs(p),-w-18,y,'#fff',14); text(P,Math.abs(p),w+18,y,'#fff',14); } }
+  P.restore();
+  // bank scale
+  for(const a of [-45,-30,-20,-10,0,10,20,30,45]){ const r=(a-90)*D2R; line(P,290+Math.cos(r)*170,280+Math.sin(r)*170,290+Math.cos(r)*(a%30?180:188),280+Math.sin(r)*(a%30?180:188)); }
+  P.save(); P.translate(290,280); P.rotate(-S.bank*D2R); P.fillStyle='#ffd400'; P.beginPath(); P.moveTo(0,-166); P.lineTo(-9,-150); P.lineTo(9,-150); P.fill(); P.restore();
+  // aircraft symbol
+  line(P,200,280,255,280,'#ffd400',7); line(P,325,280,380,280,'#ffd400',7); box(P,285,275,10,10,'#ffd400');
+  // glideslope + localiser diamonds
+  if(S.loc){
+    const r = runwayPos();
+    if(r.along>0){
+      const lx = 290 - clamp(Math.atan(r.cross/(r.along+1))*R2D/2.5,-1,1)*90;
+      const path = r.along*6076*Math.tan(3*D2R)+40;
+      const gy = 280 - clamp(Math.atan((path-S.alt)/(r.along*6076+500))*R2D/.7,-1,1)*100;
+      for(let i=-2;i<=2;i++){ box(P,290+i*45-2,470,4,4,'#fff'); box(P,452,280+i*50-2,4,4,'#fff'); }
+      for(const [x,y] of [[lx,472],[454,gy]]){ P.fillStyle='#ff5cf0'; P.beginPath(); P.moveTo(x,y-10); P.lineTo(x+8,y); P.lineTo(x,y+10); P.lineTo(x-8,y); P.fill(); }
+    }
+  }
+  tape(12, S.ias, tgt.spd, 20, 3.5, true);
+  tape(480, S.alt, tgt.alt, 200, .35, false);
+  // vertical speed
+  box(P,574,130,22,300,'#1e242c');
+  line(P,576,280,594,280,'#888');
+  line(P,596,280,578,280-clamp(S.vs/4000,-1,1)*145,'#35e06f',4);
+  text(P,(S.vs>=0?'+':'')+Math.round(S.vs/10)*10,555,510,'#35e06f',16);
+  // mode annunciator
+  box(P,0,0,600,34,'#111820');
+  const thrMode = S.toga?'TOGA':S.at?'SPEED':'MAN THR';
+  const latMode = S.loc==='CAP'?'LOC':S.lat;
+  const vMode = S.gs==='CAP'?(S.alt<50?'FLARE':'G/S'):Math.abs(tgt.alt-S.alt)<80?'ALT HOLD':S.ap?'V/S':'—';
+  text(P,thrMode,75,17,'#35e06f'); text(P,S.ground&&S.rollout?'ROLLOUT':latMode,215,17,'#35e06f');
+  text(P,vMode,365,17,'#35e06f'); text(P,S.ap?'AP ON':'AP OFF',510,17,S.ap?'#35e06f':'#ffb52e');
+  if(S.loc==='ARM') text(P,'LOC',215,52,'#fff',14);
+  if(S.gs==='ARM') text(P,'G/S',365,52,'#fff',14);
+  // heading strip
+  P.save(); P.beginPath(); P.rect(110,510,360,60); P.clip(); box(P,110,510,360,60,'#1e242c');
+  for(let d=-40;d<=40;d++){ const h=Math.round(S.hdg)+d; if(wrap(h)%5) continue; const x=290+(h-S.hdg)*5;
+    line(P,x,510,x,wrap(h)%10?518:524); if(wrap(h)%10===0) text(P,String(wrap(h)/10).padStart(2,'0'),x,540,'#fff',16); }
+  const bx = clamp(290+diff(tgt.hdg,S.hdg)*5,112,468); box(P,bx-7,510,14,9,'#ff5cf0'); P.restore();
+  line(P,290,496,290,522,'#ffd400',4);
+  text(P,'HDG '+String(Math.round(S.hdg)%360).padStart(3,'0'),290,586,'#35e06f');
+  text(P,'GS '+Math.round(S.gsp),60,525,'#fff',16);
+  text(P,'FLAP '+S.flaps,60,550,S.flaps?'#35e06f':'#fff',16);
+  text(P,S.gear?'GEAR ▼':'GEAR ▲',60,575,S.gear?'#35e06f':'#fff',16);
+  if(S.alt<2500 && !S.ground) text(P,Math.round(S.alt)+' RA',290,430,'#fff',22);
+  const w = warnings();
+  if(w){ box(P,150,120,280,44,'#b00000','#fff'); text(P,w,290,143,'#fff',22); }
+  if(S.phase==='crash'){ box(P,110,230,360,100,'#b00000','#fff'); text(P,'CRASHED',290,280,'#fff',48); }
+}
+
+function drawND(){
+  const k = 600/zoom, X = x => 300+(x-S.x)*k, Y = y => 300-(y-S.y)*k;
+  N.clearRect(0,0,600,600);
+  N.strokeStyle='#243040'; N.lineWidth=1;
+  for(const f of [.25,.5]){ N.beginPath(); N.arc(300,300,600*f*.9,0,7); N.stroke(); text(N,(zoom*f*.9).toFixed(1)+' nm',300,300-540*f+12,'#667',13); }
+  // runway + extended centreline
+  const c = RWY.crs*D2R, ux = Math.sin(c), uy = Math.cos(c);
+  N.setLineDash([8,8]); line(N,X(0),Y(0),X(-ux*18),Y(-uy*18),S.loc?'#ff5cf0':'#4fd8ff',2);
+  // feathers show the capture area
+  line(N,X(0),Y(0),X(-ux*12+uy*1.6),Y(-uy*12-ux*1.6),'#245',1); line(N,X(0),Y(0),X(-ux*12-uy*1.6),Y(-uy*12+ux*1.6),'#245',1); N.setLineDash([]);
+  line(N,X(0),Y(0),X(ux*RWY.len),Y(uy*RWY.len),'#fff',Math.max(5,.04*k));
+  text(N,'RWY 27',X(0)+34,Y(0)-18,'#fff',14);
+  // trail
+  N.fillStyle='#35e06f'; for(const p of S.trail) N.fillRect(X(p.x)-1,Y(p.y)-1,3,3);
+  // route
+  let prev = null;
+  route.forEach((w,i) => { const p = toXY(w.lat,w.lon), x = X(p.x), y = Y(p.y), col = S.lat==='LNAV'&&i===S.wp?'#ff5cf0':'#fff';
+    if(prev) line(N,prev[0],prev[1],x,y,'#ff5cf0',2);
+    N.strokeStyle=col; N.lineWidth=3; N.beginPath(); N.arc(x,y,7,0,7); N.stroke(); text(N,'WP'+(i+1),x+26,y,col,14); prev=[x,y]; });
+  // heading bug line
+  const h = tgt.hdg*D2R; N.setLineDash([3,7]); line(N,300,300,300+Math.sin(h)*250,300-Math.cos(h)*250,'#ff5cf0',2); N.setLineDash([]);
+  // aircraft
+  N.save(); N.translate(300,300); N.rotate(S.hdg*D2R); N.fillStyle='#ffd400'; N.beginPath();
+  [[0,-18],[3,-6],[18,3],[18,7],[3,3],[2,12],[7,17],[7,19],[0,17],[-7,19],[-7,17],[-2,12],[-3,3],[-18,7],[-18,3],[-3,-6]].forEach(([x,y],i)=> i?N.lineTo(x,y):N.moveTo(x,y));
+  N.fill(); N.restore();
+  const ll = toLL(S.x,S.y), r = runwayPos();
+  text(N,'N ▲',300,18,'#fff',15);
+  text(N,`${ll.lat.toFixed(4)}, ${ll.lon.toFixed(4)}`,12,578,'#4fd8ff',15,'left');
+  text(N,`RWY ${Math.hypot(S.x,S.y).toFixed(1)} nm`,588,578,'#4fd8ff',15,'right');
+  text(N,`WIND ${String(Math.round(wind.dir)).padStart(3,'0')}/${wind.spd}`,12,20,'#fff',15,'left');
+  if(S.loc) text(N,`XTK ${Math.abs(r.cross).toFixed(2)}${r.cross>0?'R':'L'}`,588,20,'#ff5cf0',15,'right');
+}
+
+function refresh(){
+  for(const k in FIELDS){
+    const el = $('win-'+k), inp = $('in-'+k);
+    el.classList.toggle('pending', sel[k]!==tgt[k]);
+    if(document.activeElement!==inp && +inp.value!==sel[k]) inp.value = sel[k];
+    el.querySelector('small').textContent = 'ACTIVE '+tgt[k];
+  }
+  $('ap').classList.toggle('on',S.ap); $('at').classList.toggle('on',S.at);
+  $('hdgMode').classList.toggle('on',S.lat==='HDG'&&S.loc!=='CAP');
+  $('lnav').classList.toggle('on',S.lat==='LNAV'&&S.loc!=='CAP');
+  $('app').className = S.loc==='CAP'?'on':S.loc?'arm':'';
+  $('gear').classList.toggle('on',S.gear); $('gear').textContent = S.gear?'Gear down':'Gear up';
+  $('spd').classList.toggle('on',S.brake); $('copilot').classList.toggle('on',S.copilot);
+  if(document.activeElement!==$('thr')) $('thr').value = Math.round(S.thr*100);
+  $('thrV').textContent = Math.round(S.thr*100)+'%';
+  const m = $('msg'); if(m.textContent!==S.msg) m.textContent = S.msg; m.className = S.level==='bad'?'bad':S.level;
+}
+
+let last = performance.now(), warnT = 0;
+function frame(now){
+  let dt = Math.min(.1,(now-last)/1000); last = now;
+  if(!paused){
+    let t = dt*+$('rate').value;
+    while(t>0){ const h = Math.min(.05,t); step(h); t -= h; }
+    if(warnings() && now-warnT>700){ warnT = now; beep(1200,.25); }
+  }
+  refresh(); drawPFD(); drawND();
+  requestAnimationFrame(frame);
+}
+readWind(); syncInputs(); listWps(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
