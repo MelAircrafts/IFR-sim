@@ -32,10 +32,20 @@
   .stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
   .screens{display:contents}
   .disp{grid-row:1}
-  #fcu{grid-column:1;grid-row:2}
-  #ctl{grid-column:1;grid-row:3}
-  #scn{grid-column:2;grid-row:2 / span 2}
-  .single #scn{grid-row:1 / span 3}
+  #fly{grid-column:1 / -1;grid-row:2}
+  .single #fly{grid-column:1}
+  #fcu{grid-column:1;grid-row:3}
+  #ctl{grid-column:1;grid-row:4}
+  #scn{grid-column:2;grid-row:3 / span 2}
+  .single #scn{grid-row:1 / span 4}
+  #fly{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:center}
+  .dpad{display:grid;grid-template-columns:repeat(3,84px);grid-template-rows:repeat(2,52px);gap:6px}
+  .dpad button{padding:0;font-size:15px;touch-action:none}
+  .dpad .u{grid-column:2;grid-row:1}.dpad .l{grid-column:1;grid-row:2}.dpad .d{grid-column:2;grid-row:2}.dpad .r{grid-column:3;grid-row:2}
+  .dpad .lv{grid-column:1;grid-row:1;font-size:12px}.dpad .lv.on{background:#0f5a2c;border-color:var(--grn)}
+  #tinfo{flex:1;min-width:230px;font:600 13px ui-monospace,monospace;line-height:1.6;color:var(--dim)}
+  #tinfo b{color:var(--cyn)} #tinfo .x{float:right;padding:2px 8px}
+  .acsel{max-width:210px}
   .disp{position:relative;min-width:0}
   canvas{width:min(100%,74vh);aspect-ratio:1/1;background:#000;border-radius:10px;border:1px solid var(--edge);display:block;margin:0 auto}
   .tabs button.on{background:#0b4a73;border-color:var(--cyn)}
@@ -60,7 +70,7 @@
   @media(max-width:820px){
     .stage{grid-template-columns:minmax(0,1fr)}
     .stage .disp,.stage>*{grid-column:1!important;grid-row:auto!important}
-    #d-pfd{order:1} #fcu{order:2} #ctl{order:3} #d-nd,#d-wx{order:4} #scn{order:5}
+    #d-pfd{order:1} #fly{order:2} #fcu{order:3} #ctl{order:4} #d-nd,#d-wx{order:5} #scn{order:6}
   }
 </style>
 </head>
@@ -69,6 +79,7 @@
   <div class="row" style="justify-content:space-between">
     <h1>✈ Autopilot Flight Sim</h1>
     <div class="row">
+      <select id="acSel" class="acsel" aria-label="Aircraft type"></select>
       <button id="pause">Pause</button>
       <select id="rate" aria-label="Sim speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select>
       <button id="sound">Sound off</button>
@@ -91,6 +102,17 @@
       <div class="disp" id="d-wx" hidden><canvas id="wx" width="600" height="600" aria-label="Weather radar. Tap to add a waypoint"></canvas>
         <div class="zoom"><button data-zoom="wx" data-dir="-1" aria-label="Zoom in">+</button><div class="rv" id="rv-wx"></div><button data-zoom="wx" data-dir="1" aria-label="Zoom out">−</button></div></div>
     </section>
+
+  <section class="card" id="fly">
+    <div class="dpad">
+      <button class="lv" id="level" title="Wings level (L)">WINGS LEVEL</button>
+      <button class="u" data-fly="up" aria-label="Nose up">▲<br><small>NOSE UP</small></button>
+      <button class="l" data-fly="left" aria-label="Roll left">◀<br><small>ROLL L</small></button>
+      <button class="d" data-fly="down" aria-label="Nose down">▼<br><small>NOSE DOWN</small></button>
+      <button class="r" data-fly="right" aria-label="Roll right">▶<br><small>ROLL R</small></button>
+    </div>
+    <div id="tinfo">Tap an aircraft or airport on the map for details.</div>
+  </section>
 
   <section class="card" id="fcu">
     <div class="mcp" id="mcp"></div>
@@ -115,17 +137,16 @@
       <button id="gear">Gear</button><button id="spd">Speedbrake</button>
       <button id="copilot">Auto flaps/gear</button><button id="toga">TAKEOFF / GO AROUND</button>
     </div>
-    <div class="row" style="margin-top:8px">
-      <span class="lbl">Hand fly</span>
-      <button data-fly="left">◀ Bank</button><button data-fly="right">Bank ▶</button>
-      <button data-fly="up">▲ Nose up</button><button data-fly="down">▼ Nose down</button>
-    </div>
   </section>
 
   <section class="card" id="scn">
     <div class="row">
       <span class="lbl">Scenario</span>
       <button data-scn="cruise">Cruise</button><button data-scn="approach">Approach</button><button data-scn="runway">On runway</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <span class="lbl">Airport</span><select id="apSel" aria-label="Airport"></select>
+      <label class="lbl" style="min-width:0"><input type="checkbox" id="acroAll"> Aerobatics on any aircraft</label>
     </div>
     <div class="row" style="margin-top:8px">
       <span class="lbl">Wind</span>
@@ -155,6 +176,8 @@
     <b>Takeoff:</b> choose On runway, press <b>TAKEOFF</b>. The autopilot engages at 400 ft.<br>
     <b>Keys:</b> arrows hand fly (disconnects AP), W/S throttle, F/R flaps, G gear, A autopilot, Enter select all, P next page, + / − map zoom, Space pause.<br>
     <b>Hold:</b> press HOLD LEFT or HOLD RIGHT. With LNAV on it holds at the waypoint you are flying to, otherwise right where you are. Once it has flown over the fix the button changes to IMMEDIATE EXIT, which goes to the next waypoint if there is one, or to the heading in the HDG window. Pressing LNAV, HDG or SEL on the heading also leaves the hold.<br>
+    <b>Aircraft:</b> pick a real type from the list at the top. Airliners and the Cessna fly like before; the fighters are much quicker and can roll, loop and fly upside down once the autopilot is off (the PFD flips with them). Use the arrow buttons under the displays, or the arrow keys, and WINGS LEVEL (L) to recover. Tick <i>Aerobatics on any aircraft</i> to unlock it for the airliners too.<br>
+    <b>Traffic:</b> four holding stacks (BNN, LAM, BIG, OCK) hold aircraft at 7,000 to 10,000 ft. The lowest one is released to land and new ones join at the top, with overflights above. Tap any aircraft, airport or fix on the map for its type, speed, altitude and heading. An airport's panel has a Fly here button. Amber diamond plus TRAFFIC means one is close.<br>
     <b>Pages:</b> NEXT PAGE cycles PFD+ND, PFD+WX, PFD, ND and WX. On the single pages the controls sit beside (or right under) the display. + / − on the map zooms in and out.<br>
     <b>Altimeter:</b> the autopilot holds the <i>indicated</i> altitude. The real QNH drifts with the weather, so use <b>ATIS</b> to set it, or <b>STD</b> up high. Flying with the wrong setting shifts your true height (about 27 ft per hPa). Switch the unit with hPa / inHg.<br>
     <b>Weather:</b> green is light, yellow moderate, red heavy, magenta turbulence. Flying through red or magenta shakes the aircraft.<br>
@@ -165,15 +188,49 @@
 <script id="sim">
 /* ===== SIM CORE (no DOM) ===== */
 const D2R = Math.PI/180, R2D = 180/Math.PI;
-const RWY = {lat:51.4650, lon:-0.4340, crs:270, len:2.0};       // threshold, course, length (nm)
-const STALL = [150,135,125,118,112,105], VFE = [350,250,230,210,190,175];
+const RWY = {lat:51.4650, lon:-0.4340, crs:270, len:2.0, id:'EGLL', name:'London Heathrow', num:'27L'};   // active runway: threshold, course, length (nm)
+const STALL0 = [150,135,125,118,112,105], VFE0 = [350,250,230,210,190,175];
+let STALL = STALL0.slice(), VFE = VFE0.slice();
+const COSL = Math.cos(51.4*D2R);
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const wrap = a => ((a%360)+360)%360;
 const diff = (a,b) => ((a-b+540)%360)-180;
 const slew = (v,t,r) => v + clamp(t-v, -r, r);
 // local flat-earth coords in nm, relative to the runway threshold
-const toXY = (lat,lon) => ({x:(lon-RWY.lon)*60*Math.cos(RWY.lat*D2R), y:(lat-RWY.lat)*60});
-const toLL = (x,y) => ({lat:RWY.lat+y/60, lon:RWY.lon+x/(60*Math.cos(RWY.lat*D2R))});
+const toXY = (lat,lon) => ({x:(lon-RWY.lon)*60*COSL, y:(lat-RWY.lat)*60});
+const toLL = (x,y) => ({lat:RWY.lat+y/60, lon:RWY.lon+x/(60*COSL)});
+
+/* ===== AIRCRAFT TYPES ===== */
+// ss: speed scale   sf: stall scale   vne: max IAS   tm: thrust   vd: drag speed   vr: climb response   rr/pr: roll and pull rates (deg/s)
+const ACS = [
+ {id:'a320', name:'Airbus A320',          shape:'jet',     ss:1,   sf:1,    vne:350, ceil:39000, tm:1,   vd:340, spdMin:110, spdMax:340, vsMax:4000,  vr:1,   rr:25,  pr:6,  acro:false},
+ {id:'b738', name:'Boeing 737-800',       shape:'jet',     ss:1,   sf:1.02, vne:340, ceil:41000, tm:1,   vd:340, spdMin:110, spdMax:340, vsMax:4000,  vr:1,   rr:25,  pr:6,  acro:false},
+ {id:'b77w', name:'Boeing 777-300ER',     shape:'jet',     ss:1,   sf:1.1,  vne:350, ceil:43000, tm:1.1, vd:340, spdMin:120, spdMax:340, vsMax:4000,  vr:.9,  rr:20,  pr:5,  acro:false},
+ {id:'b744', name:'Boeing 747-400',       shape:'jet',     ss:1,   sf:1.12, vne:365, ceil:45000, tm:1,   vd:340, spdMin:120, spdMax:340, vsMax:3500,  vr:.8,  rr:18,  pr:5,  acro:false},
+ {id:'e190', name:'Embraer E190',         shape:'jet',     ss:1,   sf:.95,  vne:320, ceil:41000, tm:1,   vd:330, spdMin:110, spdMax:320, vsMax:4000,  vr:1,   rr:28,  pr:7,  acro:false},
+ {id:'at72', name:'ATR 72-600',           shape:'ga',      ss:.62, sf:.6,   vne:250, ceil:25000, tm:.6,  vd:200, spdMin:70,  spdMax:250, vsMax:2500,  vr:.9,  rr:30,  pr:8,  acro:false},
+ {id:'c172', name:'Cessna 172 Skyhawk',   shape:'ga',      ss:.5,  sf:.45,  vne:163, ceil:14000, tm:.55, vd:150, spdMin:50,  spdMax:160, vsMax:1000,  vr:.5,  rr:40,  pr:10, acro:false},
+ {id:'f16',  name:'F-16C Fighting Falcon',shape:'fighter', ss:1,   sf:.85,  vne:700, ceil:50000, tm:2.4, vd:600, spdMin:130, spdMax:700, vsMax:15000, vr:3,   rr:200, pr:30, acro:true},
+ {id:'f18',  name:'F/A-18E Super Hornet', shape:'fighter', ss:1,   sf:.85,  vne:680, ceil:50000, tm:2.2, vd:600, spdMin:130, spdMax:680, vsMax:15000, vr:3,   rr:180, pr:28, acro:true},
+ {id:'f15',  name:'F-15E Strike Eagle',   shape:'fighter', ss:1,   sf:.9,   vne:800, ceil:60000, tm:2.6, vd:650, spdMin:140, spdMax:800, vsMax:20000, vr:3.2, rr:170, pr:28, acro:true},
+ {id:'typh', name:'Eurofighter Typhoon',  shape:'fighter', ss:1,   sf:.85,  vne:750, ceil:55000, tm:2.6, vd:650, spdMin:130, spdMax:750, vsMax:20000, vr:3.4, rr:210, pr:32, acro:true},
+ {id:'raf',  name:'Dassault Rafale',      shape:'fighter', ss:1,   sf:.82,  vne:750, ceil:50000, tm:2.5, vd:650, spdMin:130, spdMax:750, vsMax:20000, vr:3.4, rr:210, pr:32, acro:true},
+ {id:'f35',  name:'F-35A Lightning II',   shape:'fighter', ss:1,   sf:.9,   vne:700, ceil:50000, tm:2.3, vd:600, spdMin:140, spdMax:700, vsMax:15000, vr:2.8, rr:170, pr:26, acro:true},
+ {id:'jas',  name:'Saab Gripen E',        shape:'fighter', ss:1,   sf:.82,  vne:700, ceil:50000, tm:2.3, vd:600, spdMin:130, spdMax:700, vsMax:15000, vr:3,   rr:220, pr:32, acro:true}
+];
+let AC = ACS[0], lastScn = 'cruise', acroAll = false;
+const acroNow = () => !S.ap && !S.ground && !S.toga && S.phase==='fly' && (AC.acro || acroAll);
+
+/* ===== AIRPORTS (positions and runways are approximate) ===== */
+const AIRPORTS = [
+ {id:'EGLL', name:'London Heathrow',   rwy:'27L', lat:51.4650, lon:-0.4340, crs:270, len:2.0},
+ {id:'EGKK', name:'London Gatwick',    rwy:'26L', lat:51.1489, lon:-0.1603, crs:260, len:1.7},
+ {id:'EGGW', name:'London Luton',      rwy:'25',  lat:51.8712, lon:-0.3430, crs:247, len:1.2},
+ {id:'EGSS', name:'London Stansted',   rwy:'22',  lat:51.9000, lon: 0.2470, crs:222, len:1.6},
+ {id:'EGLC', name:'London City',       rwy:'27',  lat:51.5047, lon: 0.0560, crs:270, len:.8},
+ {id:'EGLF', name:'Farnborough',       rwy:'24',  lat:51.2840, lon:-0.7600, crs:240, len:.8},
+ {id:'EGWU', name:'Northolt',          rwy:'25',  lat:51.5560, lon:-0.4050, crs:250, len:.9}
+];
 
 const FIELDS = {
   spd:{name:'SPEED kt', min:110, max:340, step:5},
@@ -186,18 +243,42 @@ let wind = {dir:300, spd:10}, route = [];
 
 function say(text, level=''){ S.msg = text; S.level = level; }
 
+// place a point in the runway frame: al = nm before the threshold, cr = nm right of the centreline
+function frameXY(al, cr){ const c = RWY.crs*D2R, dx = Math.sin(c), dy = Math.cos(c); return {x:-al*dx + cr*dy, y:-al*dy - cr*dx}; }
+
 function reset(name){
+  lastScn = name;
+  const q = v => v ? clamp(Math.round(v*AC.ss/5)*5, FIELDS.spd.min, FIELDS.spd.max) : 0, ceilA = Math.floor(AC.ceil*.6/500)*500;
   const scn = {
-    cruise:  {x:18, y:9,  alt:6000, hdg:270, ias:250, thr:.45, flaps:0, gear:false, ground:false, v:{spd:250,hdg:270,alt:6000,vs:1800}},
-    approach:{x:15, y:3,  alt:3000, hdg:245, ias:180, thr:.35, flaps:1, gear:false, ground:false, v:{spd:160,hdg:245,alt:3000,vs:1000}},
-    runway:  {x:-.05,y:0, alt:0,    hdg:270, ias:0,   thr:0,   flaps:2, gear:true,  ground:true,  v:{spd:210,hdg:270,alt:5000,vs:2000}}
+    cruise:  {al:18, cr:9,  alt:6000, ho:0,   ias:250, thr:.45, flaps:0, gear:false, ground:false, v:{spd:250,alt:6000,vs:1800}},
+    approach:{al:15, cr:3,  alt:3000, ho:-25, ias:180, thr:.35, flaps:1, gear:false, ground:false, v:{spd:160,alt:3000,vs:1000}},
+    runway:  {al:-.05,cr:0, alt:0,    ho:0,   ias:0,   thr:0,   flaps:2, gear:true,  ground:true,  v:{spd:210,alt:5000,vs:2000}}
   }[name];
-  Object.assign(S, {x:scn.x, y:scn.y, alt:scn.alt, hdg:scn.hdg, ias:scn.ias, thr:scn.thr, flaps:scn.flaps, gear:scn.gear,
+  const p = frameXY(scn.al, scn.cr), hd = wrap(RWY.crs + scn.ho), ias = q(scn.ias), alt = Math.min(scn.alt, ceilA);
+  const v = {spd:q(scn.v.spd), hdg:hd, alt:Math.min(scn.v.alt, ceilA), vs:clamp(scn.v.vs, FIELDS.vs.min, FIELDS.vs.max)};
+  Object.assign(S, {x:p.x, y:p.y, alt, hdg:hd, ias, thr:scn.thr, flaps:scn.flaps, gear:scn.gear,
     ground:scn.ground, vs:0, bank:0, pitch:0, ap:!scn.ground, at:!scn.ground, lat:'HDG', vert:'ALT', loc:'', gs:'',
-    brake:false, copilot:true, phase:'fly', toga:false, wp:0, trail:[], trailT:0, gsp:scn.ias, trk:scn.hdg, fly:{}, msg:'', level:'', turb:0, gB:0, gV:0, hold:null});
-  Object.assign(sel, scn.v); Object.assign(tgt, scn.v);
+    brake:false, copilot:true, phase:'fly', toga:false, wp:0, trail:[], trailT:0, gsp:ias, trk:hd, fly:{}, msg:'', level:'', turb:0, gB:0, gV:0, hold:null, lev:false, rollout:false});
+  Object.assign(sel, v); Object.assign(tgt, v);
   B.std = false; baroATIS();
   say(name==='runway' ? 'READY — press TAKEOFF' : name==='approach' ? 'Press APPR to autoland' : 'Autopilot engaged');
+}
+
+function setAircraft(id){
+  AC = ACS.find(a => a.id===id) || ACS[0];
+  STALL = STALL0.map(v => Math.round(v*AC.sf)); VFE = VFE0.map((v,i) => i ? Math.round(v*AC.ss) : AC.vne);
+  FIELDS.spd.min = AC.spdMin; FIELDS.spd.max = AC.spdMax; FIELDS.alt.max = AC.ceil; FIELDS.vs.max = AC.vsMax;
+  reset(lastScn);
+  say(AC.name+' ready');
+}
+
+function setAirport(id){
+  const a = AIRPORTS.find(x => x.id===id); if(!a || a.id===RWY.id) return;
+  const d = toXY(a.lat, a.lon), sh = o => { o.x -= d.x; o.y -= d.y; };      // new origin, seen from the old one
+  WX.cells.forEach(sh); TR.forEach(sh);
+  Object.assign(RWY, {lat:a.lat, lon:a.lon, crs:a.crs, len:a.len, id:a.id, name:a.name, num:a.rwy});
+  reset(lastScn);
+  say(a.name+' runway '+a.rwy+' — '+lastScn);
 }
 
 function select(k){ tgt[k] = sel[k]; if(k==='hdg' && S.hold) exitHold('hdg'); if(k==='hdg' && S.loc!=='CAP'){ S.lat='HDG'; S.loc=''; S.gs=''; } 
@@ -206,7 +287,8 @@ function select(k){ tgt[k] = sel[k]; if(k==='hdg' && S.hold) exitHold('hdg'); if
 function toggleAP(){
   if(S.phase!=='fly') return;
   if(!S.ap && S.ground){ say('AP unavailable on the ground','warn'); return; }
-  S.ap = !S.ap; S.toga = false;
+  if(!S.ap && (Math.abs(S.bank)>60 || Math.abs(S.pitch)>40)){ say('Recover first — press WINGS LEVEL','warn'); return; }
+  S.ap = !S.ap; S.toga = false; S.lev = false;
   say(S.ap ? 'Autopilot engaged' : 'AUTOPILOT DISCONNECT', S.ap?'':'warn');
 }
 
@@ -225,8 +307,8 @@ function takeoffOrGoAround(){
   if(S.phase!=='fly') return;
   S.toga = true; S.thr = 1; S.loc=''; S.gs=''; S.lat='HDG'; S.brake=false; S.hold=null;
   tgt.hdg = sel.hdg = Math.round(S.ground ? RWY.crs : S.hdg)%360;
-  if(sel.alt < indAlt()+1500) sel.alt = Math.min(40000, Math.ceil((indAlt()+2000)/500)*500);
-  tgt.alt = sel.alt; tgt.vs = sel.vs = 2000; tgt.spd = sel.spd = 210;
+  if(sel.alt < indAlt()+1500) sel.alt = Math.min(FIELDS.alt.max, Math.ceil((indAlt()+2000)/500)*500);
+  tgt.alt = sel.alt; tgt.vs = sel.vs = Math.min(2000, FIELDS.vs.max); tgt.spd = sel.spd = clamp(Math.round(210*AC.ss/5)*5, FIELDS.spd.min, FIELDS.spd.max);
   if(!S.ground){ S.ap = true; S.at = true; S.toga = false; S.gear = false; S.flaps = Math.min(S.flaps,2); say('GO AROUND'); }
   else say('Takeoff thrust');
 }
@@ -286,9 +368,9 @@ function vertical(){
 
 function copilot(){
   if(!S.copilot || S.ground) return;
-  const wanted = S.loc ? Math.min(sel.spd, tgt.spd) : tgt.spd;
+  const wanted = (S.loc ? Math.min(sel.spd, tgt.spd) : tgt.spd)/AC.ss;
   let f = wanted>=210 ? 0 : wanted>=190 ? 1 : wanted>=175 ? 2 : wanted>=160 ? 3 : wanted>=150 ? 4 : 5;
-  if(S.gs==='CAP' && S.alt<2000){ f = 5; S.gear = true; if(tgt.spd>145){ tgt.spd = sel.spd = 140; S.at = true; } }
+  if(S.gs==='CAP' && S.alt<2000){ f = 5; S.gear = true; if(tgt.spd>145*AC.ss){ tgt.spd = sel.spd = Math.max(FIELDS.spd.min, Math.round(140*AC.ss/5)*5); S.at = true; } }
   if(S.toga) return;
   if(f>S.flaps && S.ias < VFE[S.flaps+1]-3) S.flaps++;
   if(f<S.flaps && S.ias > STALL[S.flaps-1]+15) S.flaps--;
@@ -299,7 +381,7 @@ function touchdown(){
   const r = runwayPos();
   const bad = !S.gear ? 'gear was up' : S.vs < -800 ? 'sink rate too high' : Math.abs(S.bank)>8 ? 'wing strike' :
     (Math.abs(r.cross)>.03 || r.along>.05 || r.along<-RWY.len) ? 'off the runway' :
-    Math.abs(diff(S.hdg,RWY.crs))>20 ? 'landed sideways' : S.ias>190 ? 'far too fast' : '';
+    Math.abs(diff(S.hdg,RWY.crs))>20 ? 'landed sideways' : S.ias>190*AC.ss ? 'far too fast' : '';
   const rate = Math.round(-S.vs);
   S.alt = 0; S.vs = 0; S.ground = true; S.bank = 0;
   if(bad){ S.phase='crash'; S.ap=S.at=false; S.ias=0; say('CRASH — '+bad+'. Pick a scenario to retry','bad'); }
@@ -307,24 +389,50 @@ function touchdown(){
     say('TOUCHDOWN '+rate+' ft/min — '+(rate<200?'butter!':rate<450?'good landing':'firm one')); }
 }
 
+// Full-attitude flight: roll and pull freely, loop, fly inverted. Pitch is the flight path angle.
+function stepAcro(dt, tas, drag){
+  const f = S.fly, A = AC;
+  let p = (f.right?1:0) - (f.left?1:0), q = (f.up?1:0) - (f.down?1:0);
+  if(S.lev){                                           // WINGS LEVEL: roll the short way round, then ease the nose to the horizon
+    p = clamp(diff(0,S.bank)/25, -1, 1);
+    if(Math.abs(S.bank)<35) q = clamp((3-S.pitch)/12, -1, 1);
+    if(Math.abs(S.bank)<2 && Math.abs(S.pitch-3)<3){ S.lev = false; say('Wings level'); }
+  }
+  const auth = clamp((S.ias - STALL[S.flaps]*.9)/70, .15, 1);          // control bites less when slow
+  const pr = p*A.rr, qr = q*A.pr*auth, th = S.pitch*D2R, ph = S.bank*D2R;
+  const ct = Math.max(.08, Math.cos(Math.min(Math.abs(th), 85*D2R))), tt = Math.tan(clamp(th, -85*D2R, 85*D2R));
+  let pitch = S.pitch + qr*Math.cos(ph)*dt, bank = S.bank + (pr + qr*Math.sin(ph)*tt)*dt, hdg = S.hdg + qr*Math.sin(ph)/ct*dt;
+  if(!q && Math.abs(S.bank)<80) hdg += 1091*Math.tan(S.bank*D2R)/Math.max(tas,80)*dt;      // plain banked turn when the stick is not pulled
+  if(S.ias < STALL[S.flaps] && S.pitch>-80) pitch -= 30*dt;                                  // stalled: nose falls
+  if(pitch>90){ pitch = 180-pitch; hdg += 180; bank += 180; } else if(pitch<-90){ pitch = -180-pitch; hdg += 180; bank += 180; }
+  S.pitch = pitch; S.bank = wrap(bank+180)-180; S.hdg = wrap(hdg);
+  const sn = Math.sin(S.pitch*D2R);
+  S.vs = tas*101.27*sn;
+  S.ias = clamp(S.ias + (S.thr*4.2*A.tm - drag - sn*19.06)*dt, 40, A.vne+25);
+  S.alt = Math.min(A.ceil+1000, S.alt + S.vs/60*dt);
+  S.turb = slew(S.turb, 0, dt);
+  if(S.alt<=0) touchdown();
+}
+
 function step(dt){
-  wxUpdate(dt);
+  wxUpdate(dt); trafficUpdate(dt);
   if(S.hold) S.hold.t += dt;
   if(S.phase!=='fly') return;
   copilot();
   const tas = Math.max(1, S.ias*(1+S.alt*0.000017));
   const sinG = S.ground ? 0 : clamp(S.vs/(Math.max(tas,80)*101.27), -.4, .4);
-  const drag = 0.4 + 1.7*(S.ias/340)**2 + S.flaps*.17 + (S.gear?.45:0) + (S.brake?1.3:0) + Math.abs(S.bank)*.006;
+  const drag = 0.4 + 1.7*(S.ias/AC.vd)**2 + S.flaps*.17 + (S.gear?.45:0) + (S.brake?1.3:0) + Math.min(Math.abs(S.bank),60)*.006;
+  const acro = acroNow();
 
   // autothrottle
   if(S.at && !S.ground && !S.toga){
     const acc = clamp((tgt.spd - S.ias)*.15, -1.8, 1.8);
-    S.thr = slew(S.thr, clamp((drag + sinG*19.06 + acc)/4.2, 0, 1), .35*dt);
+    S.thr = slew(S.thr, clamp((drag + sinG*19.06 + acc)/(4.2*AC.tm), 0, 1), .35*dt);
   }
 
   if(S.ground){
     const friction = S.ias>0 ? (S.rollout ? 4.5 : S.brake ? 4 : .35) : 0;
-    S.ias = Math.max(0, S.ias + (S.thr*5 - (S.ias>1?drag*.5:0) - friction)*dt);
+    S.ias = Math.max(0, S.ias + (S.thr*5*AC.tm - (S.ias>1?drag*.5:0) - friction)*dt);
     S.bank = 0; S.vs = 0;
     const r = runwayPos();
     if(S.ias>1) S.hdg = wrap(S.hdg + clamp(diff(RWY.crs - clamp(r.cross*900,-12,12), S.hdg), -4*dt, 4*dt));
@@ -333,16 +441,18 @@ function step(dt){
     if(S.rollout && S.thr>.6) S.rollout=false;
     S.pitch = slew(S.pitch, 0, 3*dt);
     if((S.toga && S.ias>=STALL[S.flaps]+12) || (S.fly.up && S.ias>=STALL[S.flaps]+8)){ S.ground=false; S.rollout=false; S.alt=1; S.vs=400; say('Airborne'); }
+  } else if(acro){
+    stepAcro(dt, tas, drag);
   } else {
-    S.ias = clamp(S.ias + (S.thr*4.2 - drag - sinG*19.06)*dt, 60, 420);
-    let bankCmd, vsCmd, vsRate = 500;
+    S.ias = clamp(S.ias + (S.thr*4.2*AC.tm - drag - sinG*19.06)*dt, 40, AC.vne+25);
+    let bankCmd, vsCmd, vsRate = 500*AC.vr;
     if(S.ap){
       bankCmd = clamp(diff(lateral(), S.hdg)*1.6, -28, 28);
       vsCmd = vertical();
       if(S.ias < STALL[S.flaps]+8) vsCmd = Math.min(vsCmd, (S.ias - STALL[S.flaps]-8)*120);  // speed protection
-      if(S.gs==='CAP' && S.alt<60) vsRate = 400;
+      if(S.gs==='CAP' && S.alt<60) vsRate = 400*Math.min(1,AC.vr);
     } else if(S.toga){
-      bankCmd = 0; vsCmd = 2000;
+      bankCmd = 0; vsCmd = Math.min(2000, FIELDS.vs.max);
       if(S.alt>35) S.gear = false;
       if(S.alt>400){ S.toga=false; S.ap=true; S.at=true; say('Autopilot engaged'); }
     } else {
@@ -357,14 +467,15 @@ function step(dt){
     S.bank = slew(S.bank, bankCmd, 7*dt);
     S.vs = slew(S.vs, vsCmd, vsRate*dt);
     S.hdg = wrap(S.hdg + 1091*Math.tan(S.bank*D2R)/Math.max(tas,80)*dt);
-    S.alt = Math.min(41000, S.alt + S.vs/60*dt);
+    S.alt = Math.min(AC.ceil+1000, S.alt + S.vs/60*dt);
     const aoa = clamp(2.2*(220/Math.max(S.ias,90))**2 - S.flaps*.6, 0, 12);
     S.pitch = slew(S.pitch, Math.asin(clamp(S.vs/(Math.max(tas,80)*101.27),-.5,.5))*R2D + aoa, 4*dt);
     if(S.alt<=0) touchdown();
   }
 
   const w = S.ground ? {x:0,y:0} : windComponents();
-  const vx = Math.sin(S.hdg*D2R)*(S.ground?S.ias:tas) + w.x, vy = Math.cos(S.hdg*D2R)*(S.ground?S.ias:tas) + w.y;
+  const hs = (S.ground?S.ias:tas)*(acro ? Math.cos(S.pitch*D2R) : 1);
+  const vx = Math.sin(S.hdg*D2R)*hs + w.x, vy = Math.cos(S.hdg*D2R)*hs + w.y;
   S.x += vx/3600*dt; S.y += vy/3600*dt;
   S.gsp = Math.hypot(vx,vy); if(S.gsp>1) S.trk = wrap(Math.atan2(vx,vy)*R2D);
   S.trailT += dt;
@@ -377,7 +488,8 @@ function warnings(){
   if(S.ias > VFE[S.flaps]+5) return S.flaps ? 'FLAP OVERSPEED' : 'OVERSPEED';
   if(S.alt<800 && !S.gear && S.vs<-200) return 'TOO LOW — GEAR';
   if(S.alt<1500 && S.vs < -2200) return 'SINK RATE';
-  if(Math.abs(S.bank)>35) return 'BANK ANGLE';
+  if(Math.abs(S.bank)>35 && !acroNow()) return 'BANK ANGLE';
+  if(trafficAlert()) return 'TRAFFIC';
   if(S.turb>.5) return 'TURBULENCE';
   return '';
 }
@@ -490,7 +602,124 @@ function holdGuide(){
   return turnTo(H.ic);
 }
 
-reset('cruise'); wxFill();
+/* ===== TRAFFIC AND HOLDING STACKS ===== */
+// Four London-style stacks. Aircraft arrive at the top, circle, and the lowest one is released to land.
+const FIXES = [
+  {id:'BNN', name:'Bovingdon',   lat:51.7267, lon:-0.5433, dir: 1},
+  {id:'LAM', name:'Lambourne',   lat:51.6461, lon: 0.1517, dir: 1},
+  {id:'BIG', name:'Biggin Hill', lat:51.3308, lon: 0.0300, dir: 1},
+  {id:'OCK', name:'Ockham',      lat:51.3050, lon:-0.4472, dir:-1}
+];
+const HLEG = 3.6, HRAD = 1.35, LEVELS = [7000,8000,9000,10000];
+const TYPES = [
+  {t:'Airbus A320',ias:230},{t:'Airbus A321neo',ias:235},{t:'Boeing 737-800',ias:230},{t:'Boeing 777-300ER',ias:240},{t:'Airbus A330-300',ias:235},
+  {t:'Boeing 787-9',ias:235},{t:'Embraer E190',ias:220},{t:'Boeing 747-400',ias:240},{t:'Airbus A350-900',ias:235},{t:'ATR 72-600',ias:170}
+];
+const AIRL = ['BAW','VIR','EZY','RYR','UAE','DLH','AFR','KLM','SAS','IBE','QTR','ETD','TUI','LOG','AAL','DAL'];
+let TR = [], trN = 0, trT = 60;
+
+function racePts(ic, dir, L, rad){
+  const c = ic*D2R, ux = Math.sin(c), uy = Math.cos(c), vx = Math.cos(c)*dir, vy = -Math.sin(c)*dir, P = [[0,0]];
+  for(let i=1;i<=12;i++){ const t = Math.PI*i/12; P.push([vx*rad + rad*(-vx*Math.cos(t)+ux*Math.sin(t)), vy*rad + rad*(-vy*Math.cos(t)+uy*Math.sin(t))]); }
+  P.push([2*rad*vx-ux*L, 2*rad*vy-uy*L]);
+  const cx = vx*rad-ux*L, cy = vy*rad-uy*L;
+  for(let i=1;i<=12;i++){ const t = Math.PI*i/12; P.push([cx + rad*(vx*Math.cos(t)-ux*Math.sin(t)), cy + rad*(vy*Math.cos(t)-uy*Math.sin(t))]); }
+  return P;
+}
+function initFix(f){
+  const a = toXY(f.lat,f.lon), b = toXY(AIRPORTS[0].lat, AIRPORTS[0].lon);   // inbound course points at Heathrow
+  f.ic = Math.round(wrap(Math.atan2(b.x-a.x, b.y-a.y)*R2D));
+  f.pts = racePts(f.ic, f.dir, HLEG, HRAD); f.cum = [0];
+  for(let i=1;i<=f.pts.length;i++){ const p = f.pts[i-1], q = f.pts[i%f.pts.length]; f.cum.push(f.cum[i-1] + Math.hypot(q[0]-p[0], q[1]-p[1])); }
+  f.tot = f.cum[f.pts.length]; f.n = 0;
+}
+// position on the racetrack, s nm after the fix
+function holdPos(f, s){
+  s = ((s % f.tot) + f.tot) % f.tot; let i = 1; while(i<f.cum.length-1 && f.cum[i]<s) i++;
+  const p = f.pts[(i-1)%f.pts.length], q = f.pts[i%f.pts.length], u = (s-f.cum[i-1])/Math.max(1e-6, f.cum[i]-f.cum[i-1]), o = toXY(f.lat,f.lon);
+  return {x:o.x+p[0]+(q[0]-p[0])*u, y:o.y+p[1]+(q[1]-p[1])*u, h:wrap(Math.atan2(q[0]-p[0], q[1]-p[1])*R2D)};
+}
+const callsign = () => AIRL[Math.floor(Math.random()*AIRL.length)] + (100+Math.floor(Math.random()*899));
+function newAC(o){
+  const ty = TYPES[Math.floor(Math.random()*TYPES.length)];
+  const a = Object.assign({id:++trN, cs:callsign(), type:ty.t, ias:ty.ias, alt:8000, altT:8000, hdg:0, vs:0, gs:0, x:0, y:0, mode:'enr', tag:''}, o);
+  TR.push(a); return a;
+}
+function stackCount(fi){ return TR.filter(a => a.fix===fi && (a.mode==='hold'||a.mode==='join')).length; }
+function joinStack(fi, startAlt){
+  const f = FIXES[fi], c = f.ic*D2R, o = toXY(f.lat,f.lon), lat = (Math.random()-.5)*4;
+  const lvl = stackCount(fi);
+  if(lvl>=LEVELS.length) return;
+  const d = 28+Math.random()*8;
+  newAC({mode:'join', fix:fi, lvl, tag:f.id, x:o.x-Math.sin(c)*d+Math.cos(c)*lat, y:o.y-Math.cos(c)*d-Math.sin(c)*lat, hdg:f.ic, alt:startAlt||LEVELS[lvl]+3000+Math.random()*2000, altT:LEVELS[lvl]});
+}
+function overflight(){
+  const b = Math.random()*360, mil = Math.random()<.2, d = 140, o = Math.random()*50-25;
+  const x = Math.sin(b*D2R)*d, y = Math.cos(b*D2R)*d, hd = wrap(b+180+o);
+  const alt = mil ? 28000+Math.floor(Math.random()*6)*1000 : 24000+Math.floor(Math.random()*8)*2000;
+  newAC({mode:'over', x:x, y:y, hdg:hd, alt, altT:alt, ias:mil?420:290, cs:mil?'RRR'+(100+Math.floor(Math.random()*899)):callsign(),
+    type:mil?'Eurofighter Typhoon':['Boeing 777-300ER','Airbus A350-900','Boeing 787-9','Airbus A380-800','Boeing 747-8'][Math.floor(Math.random()*5)], tag:'OVR'});
+}
+function trafficInit(){
+  FIXES.forEach(initFix); TR = []; trN = 0;
+  FIXES.forEach((f,fi) => { for(let i=0;i<3;i++){
+    newAC({mode:'hold', fix:fi, lvl:i, tag:f.id, s:(i/3+Math.random()*.08)*f.tot, alt:LEVELS[i], altT:LEVELS[i], ias:220});
+  } });
+  for(let i=0;i<3;i++){ overflight(); const a = TR[TR.length-1], d = 30+Math.random()*90, b = Math.random()*6.28; a.x = Math.sin(b)*d; a.y = Math.cos(b)*d; }
+}
+function releaseOne(){
+  const stacks = FIXES.map((f,i) => i).filter(i => stackCount(i)>1 && TR.some(a => a.fix===i && a.mode==='hold' && a.lvl===0));
+  if(!stacks.length) return;
+  const fi = stacks[Math.floor(Math.random()*stacks.length)];
+  for(const a of TR){ if(a.fix!==fi || (a.mode!=='hold' && a.mode!=='join')) continue; if(a.lvl===0 && a.mode==='hold'){ a.mode='arr'; a.ph='faf'; a.tag='APP'; a.altT = 4000; a.ias = 210; } else { a.lvl--; a.altT = LEVELS[a.lvl]; } }
+}
+function turnTo(a, h, rate, dt){ a.hdg = wrap(a.hdg + clamp(diff(h,a.hdg), -rate*dt, rate*dt)); }
+
+function trafficUpdate(dt){
+  trT -= dt;
+  if(trT<=0){ trT = 70+Math.random()*80; releaseOne(); }
+  const over = TR.filter(a => a.mode==='over').length;
+  if(over<3 && Math.random()<dt*.05) overflight();
+  FIXES.forEach((f,fi) => { if(stackCount(fi)<3 && Math.random()<dt*.04) joinStack(fi); });
+  for(const a of TR){
+    a.gs = a.ias*(1+a.alt*.000017);
+    const dist = a.gs*dt/3600, vr = a.mode==='over' ? 2000 : 1500;
+    const na = slew(a.alt, a.altT, vr/60*dt); a.vs = (na-a.alt)/dt*60; a.alt = na;
+    if(a.mode==='hold'){
+      const f = FIXES[a.fix]; a.s += dist; const q = holdPos(f, a.s); a.x = q.x; a.y = q.y; a.hdg = q.h; a.ias = slew(a.ias, 220, 3*dt); continue;
+    }
+    if(a.mode==='join'){
+      const f = FIXES[a.fix], o = toXY(f.lat,f.lon), d = Math.hypot(o.x-a.x, o.y-a.y);
+      turnTo(a, wrap(Math.atan2(o.x-a.x, o.y-a.y)*R2D), 4, dt); a.ias = slew(a.ias, 220, 3*dt);
+      if(d<.8){ a.mode='hold'; a.s = 0; a.altT = LEVELS[a.lvl]; }
+    } else if(a.mode==='arr'){
+      const r = frameXY(12,0);
+      if(a.ph==='faf'){
+        turnTo(a, wrap(Math.atan2(r.x-a.x, r.y-a.y)*R2D), 4, dt);
+        if(Math.hypot(r.x-a.x, r.y-a.y)<1.2) a.ph = 'fin';
+      } else {
+        const c = RWY.crs*D2R, dx = Math.sin(c), dy = Math.cos(c), along = -(a.x*dx+a.y*dy), cross = a.x*dy - a.y*dx;
+        const ang = Math.atan(cross/clamp(along*.18,.45,1.5))*R2D;
+        turnTo(a, wrap(RWY.crs - clamp(ang,-40,40)), 5, dt);
+        a.altT = Math.max(0, along*6076*Math.tan(3*D2R)+40); a.ias = slew(a.ias, along<6?145:180, 2*dt);
+        a.alt = slew(a.alt, a.altT, 1200/60*dt);
+        if(along<.05){ a.dead = true; }
+      }
+    } else if(a.mode==='over'){
+      if(Math.hypot(a.x,a.y)>190) a.dead = true;
+    } else if(a.mode==='enr'){ a.dead = true; }
+    a.x += Math.sin(a.hdg*D2R)*dist; a.y += Math.cos(a.hdg*D2R)*dist;
+  }
+  if(TR.some(a => a.dead)) TR = TR.filter(a => !a.dead);
+}
+// closest aircraft that is a collision risk (null if none)
+function trafficAlert(){
+  if(S.ground || S.phase!=='fly') return null;
+  for(const a of TR) if(Math.abs(a.alt-S.alt)<800 && Math.hypot(a.x-S.x, a.y-S.y)<2.2) return a;
+  return null;
+}
+
+setAircraft('a320'); wxFill(); trafficInit();
 </script>
 
 <script>
@@ -527,7 +756,7 @@ function hold(btn, fn){
 
 const selectAll = () => { for(const k in FIELDS) if(sel[k]!==tgt[k]) select(k); beep(880,.05); };
 $('selAll').onclick = selectAll;
-$('sync').onclick = () => { Object.assign(sel,{spd:clamp(Math.round(S.ias),110,340), hdg:Math.round(S.hdg)%360, alt:clamp(Math.round(indAlt()/100)*100,0,40000)}); say('Windows synced — press SEL to apply'); };
+$('sync').onclick = () => { Object.assign(sel,{spd:clamp(Math.round(S.ias),FIELDS.spd.min,FIELDS.spd.max), hdg:Math.round(S.hdg)%360, alt:clamp(Math.round(indAlt()/100)*100,0,FIELDS.alt.max)}); say('Windows synced — press SEL to apply'); };
 $('ap').onclick = () => { toggleAP(); beep(S.ap?660:300,.2); };
 $('at').onclick = () => { if(S.ground){ say('A/THR unavailable on the ground','warn'); return; } S.at = !S.at; say('Autothrottle '+(S.at?'on':'off')); };
 $('hdgMode').onclick = () => setMode('HDG');
@@ -555,6 +784,7 @@ function beep(freq,dur){
 }
 
 function hand(dir, on){
+  if(on){ S.lev = false; }
   if(on && S.ap){ toggleAP(); beep(300,.3); }
   S.fly[dir] = on;
 }
@@ -572,7 +802,7 @@ addEventListener('keydown', e => {
   if(k===' '){ e.preventDefault(); if(!e.repeat) $('pause').click(); }
   else if(k==='w'||k==='s'){ S.at=false; S.thr = clamp(S.thr+(k==='w'?.05:-.05),0,1); }
   else if(k==='f') flaps(1); else if(k==='r') flaps(-1);
-  else if(k==='g') gear(); else if(k==='a') toggleAP();
+  else if(k==='g') gear(); else if(k==='a') toggleAP(); else if(k==='l') levelWings();
   else if(k==='enter' && e.target.tagName!=='BUTTON') selectAll();
   else if(k==='p') nextPage();
   else if(k==='+'||k==='=') zoomActive(-1);
@@ -580,6 +810,24 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { if(ARROWS[e.key]) S.fly[ARROWS[e.key]] = false; });
 addEventListener('blur', () => S.fly = {});
+
+// aircraft, airport, aerobatics, wings level
+const GROUPS = [['Airliners and light aircraft', a => !a.acro], ['Fighters', a => a.acro]];
+for(const [label, test] of GROUPS){
+  const g = document.createElement('optgroup'); g.label = label;
+  ACS.filter(test).forEach(a => g.appendChild(new Option(a.name, a.id)));
+  $('acSel').appendChild(g);
+}
+$('acSel').onchange = e => { setAircraft(e.target.value); syncInputs(); beep(700,.08); };
+AIRPORTS.forEach(a => $('apSel').appendChild(new Option(a.id+'  '+a.name+'  rwy '+a.rwy, a.id)));
+$('apSel').onchange = e => { setAirport(e.target.value); syncInputs(); };
+$('acroAll').onchange = e => { acroAll = e.target.checked; say(acroAll ? 'Aerobatics unlocked for every aircraft' : 'Aerobatics only on fighters'); };
+function levelWings(){
+  if(S.ap){ say('Autopilot is flying — wings level not needed'); return; }
+  if(!acroNow()){ say('This aircraft levels itself when you release the controls'); return; }
+  S.lev = !S.lev; say(S.lev ? 'Wings level' : 'Wings level cancelled');
+}
+$('level').onclick = levelWings;
 
 function syncInputs(){ for(const k in FIELDS) $('in-'+k).value = sel[k]; }
 document.querySelectorAll('[data-scn]').forEach(b => b.onclick = () => { reset(b.dataset.scn); syncInputs(); });
@@ -628,7 +876,47 @@ $('addWp').onclick = () => {
   addWp(+a,+o); $('wlat').value = $('wlon').value = '';
 };
 $('clrWp').onclick = () => { route = []; S.wp = 0; if(S.lat==='LNAV'){ S.lat='HDG'; tgt.hdg = sel.hdg = Math.round(S.hdg)%360; syncInputs(); } listWps(); };
+const PRS = {};
+let SELT = null;            // what the player tapped: {kind:'ac'|'ap'|'fix', id}
+function pick(e, which){
+  const r = e.currentTarget.getBoundingClientRect(), pr = PRS[which]; if(!pr) return false;
+  const px = (e.clientX-r.left)/r.width*600, py = (e.clientY-r.top)/r.height*600;
+  let best = null, bd = 24;
+  for(const a of TR){ const m = pr(a.x,a.y), d = Math.hypot(m[0]-px, m[1]-py); if(d<bd){ bd = d; best = {kind:'ac', id:a.id}; } }
+  if(!best){ bd = 26;
+    for(const a of AIRPORTS){ const q = toXY(a.lat,a.lon), m = pr(q.x,q.y), d = Math.hypot(m[0]-px, m[1]-py); if(d<bd){ bd = d; best = {kind:'ap', id:a.id}; } }
+    for(const f of FIXES){ const q = toXY(f.lat,f.lon), m = pr(q.x,q.y), d = Math.hypot(m[0]-px, m[1]-py); if(d<bd){ bd = d; best = {kind:'fix', id:f.id}; } } }
+  if(best){ SELT = best; return true; }
+  return false;
+}
+const pad3 = v => String(Math.round(v)%360).padStart(3,'0');
+const fmtFt = v => Math.round(v/10)*10;
+function infoHTML(){
+  const none = 'Tap an aircraft or airport on the map for details.';
+  if(!SELT) return none;
+  const x = '<button class="x" id="tclr" aria-label="Close">✕</button>';
+  if(SELT.kind==='ac'){
+    const a = TR.find(t => t.id===SELT.id); if(!a){ SELT = null; return none; }
+    const d = Math.hypot(a.x-S.x, a.y-S.y), rel = Math.round((a.alt-S.alt)/100)*100;
+    const where = a.mode==='hold' ? `holding at ${FIXES[a.fix].id}, level ${a.lvl+1}` : a.mode==='join' ? `inbound to ${FIXES[a.fix].id} hold` : a.mode==='arr' ? `landing at ${RWY.id}` : 'overflying';
+    const vs = a.vs>100 ? ' ▲' : a.vs<-100 ? ' ▼' : '';
+    return `${x}<b>${a.cs}</b> · ${a.type}<br>SPEED <b>${Math.round(a.ias)} kt</b> IAS · GS ${Math.round(a.gs)}<br>ALT <b>${fmtFt(a.alt).toLocaleString('en-GB')} ft</b>${vs}<br>HDG <b>${pad3(a.hdg)}°</b> · ${where}<br>${d.toFixed(1)} nm away · ${rel===0?'same level':Math.abs(rel).toLocaleString('en-GB')+' ft '+(rel>0?'above':'below')+' you'}`;
+  }
+  if(SELT.kind==='ap'){
+    const a = AIRPORTS.find(t => t.id===SELT.id), q = toXY(a.lat,a.lon), d = Math.hypot(q.x-S.x, q.y-S.y), act = a.id===RWY.id;
+    return `${x}<b>${a.id}</b> · ${a.name}<br>Runway <b>${a.rwy}</b> · course ${pad3(a.crs)}° · ${a.len.toFixed(1)} nm long<br>${d.toFixed(1)} nm away${act ? ' · <b>active airport</b>' : ' <button id="tgo">Fly here</button>'}`;
+  }
+  const f = FIXES.find(t => t.id===SELT.id), q = toXY(f.lat,f.lon), d = Math.hypot(q.x-S.x, q.y-S.y), n = TR.filter(t => t.fix===FIXES.indexOf(f) && (t.mode==='hold'||t.mode==='join')).length;
+  return `${x}<b>${f.id}</b> · ${f.name} holding stack<br>${f.dir>0?'Right':'Left'}-hand pattern · inbound course ${pad3(f.ic)}°<br>Levels ${LEVELS[0]/100}–${LEVELS[LEVELS.length-1]/100} (×100 ft) · ${n} aircraft stacked<br>${d.toFixed(1)} nm away`;
+}
+let infoCache = '';
+$('tinfo').addEventListener('click', e => {
+  if(e.target.id==='tclr') SELT = null;
+  else if(e.target.id==='tgo' && SELT){ setAirport(SELT.id); syncInputs(); }
+});
+
 function tapMap(e, which){
+  if(pick(e, which)) return;
   const r = e.currentTarget.getBoundingClientRect();
   const px = (e.clientX-r.left)/r.width*600, py = (e.clientY-r.top)/r.height*600;
   let x, y;
@@ -671,8 +959,8 @@ function drawPFD(){
   P.save(); P.beginPath(); P.rect(110,70,360,420); P.clip();
   P.translate(290,280); P.rotate(-S.bank*D2R);
   const o = S.pitch*8;
-  box(P,-500,-900+o,1000,900,'#1b6fc4'); box(P,-500,o,1000,900,'#7a5229'); line(P,-500,o,500,o);
-  for(let p=-30;p<=30;p+=5){ if(!p) continue; const y=o-p*8, w=p%10?25:55;
+  box(P,-500,-2800+o,1000,2800,'#1b6fc4'); box(P,-500,o,1000,2800,'#7a5229'); line(P,-500,o,500,o);
+  for(let p=-90;p<=90;p+=5){ if(!p) continue; const y=o-p*8, w=p%10?25:55;
     line(P,-w,y,w,y); if(p%10===0){ text(P,Math.abs(p),-w-18,y,'#fff',14); text(P,Math.abs(p),w+18,y,'#fff',14); } }
   P.restore();
   // bank scale
@@ -703,7 +991,7 @@ function drawPFD(){
   // vertical speed
   box(P,574,130,22,300,'#1e242c');
   line(P,576,280,594,280,'#888');
-  line(P,596,280,578,280-clamp(S.vs/4000,-1,1)*145,'#35e06f',4);
+  line(P,596,280,578,280-clamp(S.vs/Math.max(1000,AC.vsMax),-1,1)*145,'#35e06f',4);
   text(P,(S.vs>=0?'+':'')+Math.round(S.vs/10)*10,555,510,'#35e06f',16);
   // mode annunciator
   box(P,0,0,600,34,'#111820');
@@ -726,7 +1014,7 @@ function drawPFD(){
   text(P,S.gear?'GEAR ▼':'GEAR ▲',60,575,S.gear?'#35e06f':'#fff',16);
   if(S.alt<2500 && !S.ground) text(P,Math.round(S.alt)+' RA',290,430,'#fff',22);
   const w = warnings();
-  if(w){ box(P,150,120,280,44,w==='TURBULENCE'?'#8a5a00':'#b00000','#fff'); text(P,w,290,143,'#fff',22); }
+  if(w){ box(P,150,120,280,44,(w==='TURBULENCE'||w==='TRAFFIC')?'#8a5a00':'#b00000','#fff'); text(P,w,290,143,'#fff',22); }
   if(S.phase==='crash'){ box(P,110,230,360,100,'#b00000','#fff'); text(P,'CRASHED',290,280,'#fff',48); }
 }
 
@@ -752,10 +1040,58 @@ function paintWx(c, pr, k){
   c.save(); c.imageSmoothingEnabled = false; c.globalAlpha = .9; c.drawImage(off,0,0,600,600); c.restore();
 }
 
+const SHAPES = {
+  jet:     [[0,-18],[3,-6],[18,3],[18,7],[3,3],[2,12],[7,17],[7,19],[0,17],[-7,19],[-7,17],[-2,12],[-3,3],[-18,7],[-18,3],[-3,-6]],
+  ga:      [[0,-14],[2,-9],[18,-6],[18,0],[2,0],[2,10],[9,12],[9,15],[-9,15],[-9,12],[-2,10],[-2,0],[-18,0],[-18,-6],[-2,-9]],
+  fighter: [[0,-22],[2,-10],[16,8],[16,12],[4,10],[3,17],[7,21],[-7,21],[-3,17],[-4,10],[-16,12],[-16,8],[-2,-10]]
+};
 function acSymbol(c, x, y, deg, sc){
   c.save(); c.translate(x,y); c.rotate(deg*D2R); c.scale(sc,sc); c.fillStyle = '#ffd400'; c.beginPath();
-  [[0,-18],[3,-6],[18,3],[18,7],[3,3],[2,12],[7,17],[7,19],[0,17],[-7,19],[-7,17],[-2,12],[-3,3],[-18,7],[-18,3],[-3,-6]].forEach(([px,py],i) => i ? c.lineTo(px,py) : c.moveTo(px,py));
+  SHAPES[AC.shape].forEach(([px,py],i) => i ? c.lineTo(px,py) : c.moveTo(px,py));
   c.fill(); c.restore();
+}
+
+// airports, holding stacks and traffic (shared by the map and the radar)
+function inView(m, which){ return which==='wx' ? (m[1]<552 && Math.hypot(m[0]-300,m[1]-545)<450) : Math.hypot(m[0]-300,m[1]-300)<292; }
+function drawAirports(c, pr, k, which){
+  for(const a of AIRPORTS){
+    if(a.id===RWY.id) continue;
+    const q = toXY(a.lat,a.lon), m = pr(q.x,q.y); if(!inView(m,which)) continue;
+    const cr = a.crs*D2R, e = pr(q.x+Math.sin(cr)*a.len, q.y+Math.cos(cr)*a.len), hit = SELT && SELT.kind==='ap' && SELT.id===a.id;
+    line(c,m[0],m[1],e[0],e[1],'#9fb3c8',Math.max(3,.03*k));
+    c.strokeStyle = hit ? '#ffd400' : '#4fd8ff'; c.lineWidth = 2; c.beginPath(); c.arc(m[0],m[1],hit?11:7,0,7); c.stroke();
+    text(c,a.id,m[0]+24,m[1]-12,hit?'#ffd400':'#4fd8ff',12);
+  }
+}
+function drawStacks(c, pr, k, which){
+  FIXES.forEach((f,fi) => {
+    const o = toXY(f.lat,f.lon), m = pr(o.x,o.y);
+    if(Math.hypot(m[0]-300, m[1]-(which==='wx'?545:300)) > 600+HLEG*k) return;
+    c.strokeStyle = 'rgba(90,150,200,.55)'; c.lineWidth = 1.5; c.setLineDash([5,5]); c.beginPath();
+    f.pts.forEach((q,i) => { const t = pr(o.x+q[0], o.y+q[1]); i ? c.lineTo(t[0],t[1]) : c.moveTo(t[0],t[1]); });
+    c.closePath(); c.stroke(); c.setLineDash([]);
+    if(inView(m,which)){
+      const hit = SELT && SELT.kind==='fix' && SELT.id===f.id;
+      c.fillStyle = hit ? '#ffd400' : '#7fb2e0'; c.beginPath(); c.moveTo(m[0],m[1]-8); c.lineTo(m[0]+7,m[1]+6); c.lineTo(m[0]-7,m[1]+6); c.closePath(); c.fill();
+      text(c,f.id,m[0]+22,m[1]-12,hit?'#ffd400':'#7fb2e0',12);
+    }
+  });
+}
+function drawTraffic(c, pr, k, which){
+  for(const a of TR){
+    const m = pr(a.x,a.y); if(!inView(m,which)) continue;
+    const dalt = a.alt-S.alt, d = Math.hypot(a.x-S.x, a.y-S.y), hit = SELT && SELT.kind==='ac' && SELT.id===a.id;
+    const ta = d<3 && Math.abs(dalt)<850, prox = d<10 && Math.abs(dalt)<2700;
+    const col = ta ? '#ffb52e' : prox ? '#4fd8ff' : '#e6edf3';
+    c.save(); c.translate(m[0],m[1]); c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(0,-8); c.lineTo(6,0); c.lineTo(0,8); c.lineTo(-6,0); c.closePath();
+    if(ta||prox) c.fill(); else c.stroke();
+    if(hit){ c.strokeStyle = '#ffd400'; c.beginPath(); c.arc(0,0,14,0,7); c.stroke(); }
+    c.restore();
+    const rel = Math.round(Math.abs(dalt)/100), arrow = a.vs>300 ? '↑' : a.vs<-300 ? '↓' : '';
+    text(c,(dalt>=0?'+':'-')+String(rel).padStart(2,'0')+arrow,m[0],m[1]+19,col,12);
+    if(hit) text(c,a.cs,m[0],m[1]-23,'#ffd400',13);
+  }
 }
 
 function drawHold(c, pr, k){
@@ -773,7 +1109,8 @@ function drawHold(c, pr, k){
 }
 
 // runway, centreline, trail and route; pr maps world nm to canvas pixels
-function navLayer(c, pr, k){
+function navLayer(c, pr, k, which){
+  PRS[which] = pr;
   const cr = RWY.crs*D2R, ux = Math.sin(cr), uy = Math.cos(cr);
   const L = (x1,y1,x2,y2,col,w) => { const a = pr(x1,y1), b = pr(x2,y2); line(c,a[0],a[1],b[0],b[1],col,w); };
   c.setLineDash([8,8]);
@@ -781,10 +1118,12 @@ function navLayer(c, pr, k){
   L(0,0,-ux*12+uy*1.6,-uy*12-ux*1.6,'#245',1); L(0,0,-ux*12-uy*1.6,-uy*12+ux*1.6,'#245',1);
   c.setLineDash([]);
   L(0,0,ux*RWY.len,uy*RWY.len,'#fff',Math.max(5,.04*k));
-  const rp = pr(0,0); text(c,'RWY 27',rp[0]+34,rp[1]-18,'#fff',14);
+  const rp = pr(0,0); text(c,RWY.id+' '+RWY.num,rp[0]+44,rp[1]-18,'#fff',14);
   c.fillStyle = '#35e06f';
   for(const t of S.trail){ const q = pr(t.x,t.y); c.fillRect(q[0]-1,q[1]-1,3,3); }
+  drawAirports(c, pr, k, which); drawStacks(c, pr, k, which);
   if(S.hold) drawHold(c, pr, k);
+  drawTraffic(c, pr, k, which);
   let prev = null;
   route.forEach((w,i) => {
     const q = toXY(w.lat,w.lon), m = pr(q.x,q.y), x = m[0], y = m[1], col = S.lat==='LNAV'&&i===S.wp ? '#ff5cf0' : '#fff';
@@ -801,7 +1140,7 @@ function drawND(){
   if(ndWx){ c.save(); c.beginPath(); c.arc(300,300,290,0,7); c.clip(); paintWx(c,pr,k); c.restore(); }
   c.strokeStyle = '#243040'; c.lineWidth = 1;
   for(const f of [.5,1]){ c.beginPath(); c.arc(300,300,270*f,0,7); c.stroke(); text(c, fmtNm(RANGES[rng.nd]*f)+' nm', 300, 300-270*f+12, '#667', 13); }
-  navLayer(c, pr, k);
+  navLayer(c, pr, k, 'nd');
   const h = tgt.hdg*D2R; c.setLineDash([3,7]); line(c,300,300,300+Math.sin(h)*250,300-Math.cos(h)*250,'#ff5cf0',2); c.setLineDash([]);
   acSymbol(c,300,300,S.hdg,1);
   const ll = toLL(S.x,S.y), r = runwayPos();
@@ -809,6 +1148,7 @@ function drawND(){
   text(c,`${ll.lat.toFixed(4)}, ${ll.lon.toFixed(4)}`,12,578,'#4fd8ff',15,'left');
   text(c,`RWY ${Math.hypot(S.x,S.y).toFixed(1)} nm`,588,578,'#4fd8ff',15,'right');
   text(c,`WIND ${String(Math.round(wind.dir)%360).padStart(3,'0')}/${Math.round(wind.spd)}`,12,20,'#fff',15,'left');
+  text(c,AC.name.toUpperCase(),588,40,'#8b98a8',13,'right');
   if(S.loc) text(c,`XTK ${Math.abs(r.cross).toFixed(2)}${r.cross>0?'R':'L'}`,588,20,'#ff5cf0',15,'right');
 }
 
@@ -841,7 +1181,7 @@ function drawWX(now){
   c.fillStyle = '#ffd400'; c.beginPath(); c.moveTo(cx,cy-R+2); c.lineTo(cx-8,cy-R-12); c.lineTo(cx+8,cy-R-12); c.fill();
   const rel = clamp(diff(tgt.hdg,S.hdg), -42, 42)*D2R;
   c.fillStyle = '#ff5cf0'; c.beginPath(); c.arc(cx+Math.sin(rel)*R, cy-Math.cos(rel)*R, 6, 0, 7); c.fill();
-  navLayer(c, pr, k);
+  navLayer(c, pr, k, 'wx');
   acSymbol(c,cx,cy,0,1.2);
   // read-outs
   box(c,250,10,100,32,'#000','#fff'); text(c, String(Math.round(S.hdg)%360).padStart(3,'0')+'°', 300, 26, '#35e06f', 22);
@@ -872,7 +1212,9 @@ function refresh(){
   $('baroV').textContent = baroFmt(); $('bStd').classList.toggle('on',B.std); $('bUnit').textContent = B.unit;
   const q = $('qnhNow'); q.textContent = qnhLine(); q.classList.toggle('warn', !B.std && Math.abs(baroHpa()-WX.qnh)>2.5);
   $('rv-nd').textContent = RANGES[rng.nd]+' nm'; $('rv-wx').textContent = RANGES[rng.wx]+' nm';
-  $('ndWx').classList.toggle('on', ndWx);
+  $('ndWx').classList.toggle('on', ndWx); $('level').classList.toggle('on', S.lev);
+  const ih = infoHTML(); if(ih!==infoCache){ infoCache = ih; $('tinfo').innerHTML = ih; }
+  if($('acSel').value!==AC.id) $('acSel').value = AC.id; if($('apSel').value!==RWY.id) $('apSel').value = RWY.id;
   const HD = S.hold;
   $('holdL').hidden = $('holdR').hidden = !!HD; $('holdX').hidden = !HD;
   if(HD){
@@ -892,7 +1234,7 @@ function frame(now){
     let t = dt*+$('rate').value;
     while(t>0){ const h = Math.min(.05,t); step(h); t -= h; }
     const w = warnings();
-    if(w && w!=='TURBULENCE' && now-warnT>700){ warnT = now; beep(1200,.25); }
+    if(w && w!=='TURBULENCE' && now-warnT>(w==='TRAFFIC'?3000:700)){ warnT = now; beep(1200,.25); }
   }
   refresh();
   const v = PAGES[page];
