@@ -106,13 +106,14 @@
     <button id="nextPage">NEXT PAGE ▶</button>
   </div>
 
+  <div class="row" id="plCsg" hidden><button id="plShip">⚓ BACK TO SHIP</button><button id="plLand">LAND ON CARRIER</button><button id="plLaunch">LAUNCH</button></div>
   <div id="msg" role="status"></div>
 
   <div class="stage">
     <section class="screens n2" id="screens">
       <div class="disp" id="d-pfd"><canvas id="pfd" width="600" height="600" aria-label="Primary flight display"></canvas></div>
       <div class="disp" id="d-nd"><canvas id="nd" width="600" height="600" aria-label="Navigation map. Tap to add a waypoint"></canvas>
-        <button class="wxov" id="ndWx" aria-label="Weather overlay on map">WX</button>
+        <button class="wxov" id="ndWx" aria-label="Weather overlay on map">WX</button><button class="recentre" id="ndCentre" hidden>◎ CENTRE</button>
         <div class="zoom"><button data-zoom="nd" data-dir="-1" aria-label="Zoom in">+</button><div class="rv" id="rv-nd"></div><button data-zoom="nd" data-dir="1" aria-label="Zoom out">−</button></div></div>
       <div class="disp" id="d-wx" hidden><canvas id="wx" width="600" height="600" aria-label="Weather radar. Tap to add a waypoint"></canvas>
         <div class="zoom"><button data-zoom="wx" data-dir="-1" aria-label="Zoom in">+</button><div class="rv" id="rv-wx"></div><button data-zoom="wx" data-dir="1" aria-label="Zoom out">−</button></div></div>
@@ -230,11 +231,26 @@
       <select id="shFrom" aria-label="From port"></select> → <select id="shTo" aria-label="To port"></select>
       <button id="shPlan" class="arm">PLAN VOYAGE</button></div>
   </section>
+  <section class="card">
+    <div class="row"><span class="lbl">Strike group</span><select id="csgNat" aria-label="Strike group country"></select><button id="csgGo" class="arm">FORM GROUP</button><button id="csgEnd">STAND DOWN</button></div>
+    <div class="row" style="margin-top:8px"><button id="csgLaunch">✈ LAUNCH / COCKPIT</button><button id="csgLand">LAND ON CARRIER</button><button id="csgOver">SEND JET TO SHIP</button><span id="csgSt" class="qnh"></span></div>
+  </section>
   <div id="shMsg" role="status" class="qnh" style="min-height:20px"></div>
   <div class="shGrid">
     <div class="disp"><canvas id="shNav" width="600" height="600" aria-label="Ship heading and speed display"></canvas></div>
     <div class="disp"><canvas id="shMap" width="600" height="600" aria-label="Sea chart. Tap to add a waypoint"></canvas>
-      <div class="zoom"><button id="shIn" aria-label="Zoom in">+</button><div class="rv" id="shRv"></div><button id="shOut" aria-label="Zoom out">−</button></div></div>
+      <button class="recentre" id="shCentre" hidden>◎ CENTRE</button><div class="zoom"><button id="shIn" aria-label="Zoom in">+</button><div class="rv" id="shRv"></div><button id="shOut" aria-label="Zoom out">−</button></div></div>
+    <section class="card">
+      <div class="row"><button id="shRadar">WEATHER RADAR</button><button id="shTides">TIDAL STREAMS</button>
+        <select id="shAhead" aria-label="Prediction time"><option value="0">Now</option><option value="3">+3 h</option><option value="6">+6 h</option><option value="12">+12 h</option></select></div>
+      <canvas id="shTide" width="600" height="140" style="aspect-ratio:600/140;width:100%;margin-top:8px" aria-label="Tide prediction for the next 24 hours"></canvas>
+      <div id="shWx" class="qnh" style="margin-top:6px"></div>
+      <p class="lbl" style="margin-top:4px">Weather and tides are simulated, not a real forecast.</p>
+    </section>
+    <section class="card">
+      <div class="row"><button id="shInt">INTERCEPT</button><button id="shSpawn">SPAWN HOSTILE SHIP</button></div>
+      <div id="shContact" class="qnh" style="margin-top:8px;line-height:1.6"></div>
+    </section>
     <section class="card">
       <div class="mcp" id="shMcp"></div>
       <div class="row" style="margin-top:8px"><button id="shAp">AUTOPILOT</button><button id="shRoute">FOLLOW ROUTE</button><button id="shHdg">HOLD HDG</button><button id="shClr">CLEAR ROUTE</button></div>
@@ -245,11 +261,21 @@
       <div class="row" style="margin-top:8px"><button data-tg="-25">Astern</button><button data-tg="0">Stop</button><button data-tg="35">Slow</button><button data-tg="65">Half</button><button data-tg="100">Full</button></div>
     </section>
   </div>
-  <p class="qnh" style="text-align:center">Made by Jack H · coastlines are simplified, not for real navigation</p>
+  <details class="card"><summary>Strike group, contacts and weather</summary>
+    <p><b>Move a map:</b> drag it with a finger; press CENTRE to snap back. Swipe outside the map to scroll the page.<br>
+    <b>Strike group:</b> pick a country and FORM GROUP. You steer the carrier; the escorts keep station. LAUNCH puts you in the jet, BACK TO SHIP returns you while it keeps flying, and LAND ON CARRIER flies it home automatically. On the sea chart a landing camera shows the final approach. You can also choose the carrier under "Fly to".<br>
+    <b>Contacts:</b> tap a ship on the chart, then INTERCEPT. SPAWN HOSTILE SHIP adds a fictional one; stay within 1 nm and it turns away. There are no weapons.<br>
+    <b>Game shortcuts:</b> every carrier uses the same arrested landing, escorts may cross land in tight waters, and navies are simplified.</p>
+  </details>
+  <p class="qnh" style="text-align:center">Made by Jack H · coastline: Natural Earth · not for real navigation</p>
 </main>
 <style>
   .shGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
   #shFrom,#shTo{max-width:230px;flex:1;min-width:0}
+  .shGrid .disp{grid-row:auto}
+  #csgNat{max-width:100%}
+  #nd,#shMap{touch-action:none}
+  .recentre{position:absolute;left:8px;bottom:36px;background:rgba(18,24,32,.9)}
   @media(max-width:820px){.shGrid{grid-template-columns:minmax(0,1fr)}}
 </style>
 
@@ -294,15 +320,47 @@ const COAST_SRC = [
 // Antarctica (edge)
 "-180,-78 -135,-74 -100,-73 -75,-72 -58,-64 -62,-72 -30,-78 0,-70 40,-69 80,-67 120,-66 160,-70 180,-78"
 ];
-const COAST = COAST_SRC.map(s => s.split(' ').map(p => p.split(',').map(Number)));
+const ROUGH = COAST_SRC.map(s => s.split(' ').map(p => p.split(',').map(Number)));
+// coastline is stored in short chunks with bounding boxes, so only the nearby ones are searched or drawn
+let CHUNKS = [], LANDCHUNKS = [], DETAILED = false;
+function setCoast(rings, landRings){
+  const cut = list => { const out = [];
+    for(const r of list) for(let i=0;i<r.length-1;i+=64){
+      const p = r.slice(i,i+65), lo = p.map(q => q[0]), la = p.map(q => q[1]);
+      out.push({p, x0:Math.min(...lo), x1:Math.max(...lo), y0:Math.min(...la), y1:Math.max(...la)});
+    }
+    return out; };
+  CHUNKS = cut(rings); LANDCHUNKS = landRings ? cut(landRings) : CHUNKS;
+}
+setCoast(ROUGH, ROUGH.slice(0,-1));          // the last rough ring is only the edge of Antarctica
 function onLand(lat,lon){
   let inside = false;
-  for(const P of COAST.slice(0,-1)) for(let i=0,j=P.length-1;i<P.length;j=i++){
-    const a = P[i], b = P[j];
-    if((a[1]>lat)!==(b[1]>lat) && lon < (b[0]-a[0])*(lat-a[1])/(b[1]-a[1])+a[0]) inside = !inside;
+  for(const C of LANDCHUNKS){
+    if(lat<C.y0 || lat>C.y1 || lon>C.x1) continue;
+    for(let i=1;i<C.p.length;i++){
+      const a = C.p[i-1], b = C.p[i];
+      if((a[1]>lat)!==(b[1]>lat) && lon < (b[0]-a[0])*(lat-a[1])/(b[1]-a[1])+a[0]) inside = !inside;
+    }
   }
   return inside;
 }
+// Natural Earth land (public domain) as packaged by world-atlas, TopoJSON format
+function decodeLand(T){
+  const [sx,sy] = T.transform.scale, [tx,ty] = T.transform.translate;
+  const arcs = T.arcs.map(a => { let x = 0, y = 0; return a.map(d => { x += d[0]; y += d[1]; return [x*sx+tx, y*sy+ty]; }); });
+  const ring = ids => ids.reduce((out,i) => { const a = i<0 ? arcs[~i].slice().reverse() : arcs[i]; return out.concat(out.length ? a.slice(1) : a); }, []);
+  const rings = [], walk = g => {
+    if(g.type==='GeometryCollection') g.geometries.forEach(walk);
+    else if(g.type==='Polygon') g.arcs.forEach(r => rings.push(ring(r)));
+    else if(g.type==='MultiPolygon') g.arcs.forEach(p => p.forEach(r => rings.push(ring(r))));
+  };
+  walk(T.objects.land);
+  return rings;
+}
+const COAST_READY = fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-10m.json')
+  .then(r => { if(!r.ok) throw new Error(r.status); return r.json(); })
+  .then(T => { setCoast(decodeLand(T)); DETAILED = true; return true; })
+  .catch(() => false);
 
 /* ===== PORTS and SEA LANES: [lat, lon] ===== */
 const PORTS = {
@@ -340,18 +398,22 @@ let MODE = 'menu';
 // draw coastlines; P maps lat,lon to canvas pixels
 function drawCoast(c, P){
   c.strokeStyle = '#3d7fa6'; c.lineWidth = 1.3; c.beginPath();
-  for(const poly of COAST){
-    let prev = null;
-    for(let i=0;i<poly.length;i++){
-      const [x,y] = P(poly[i][1], poly[i][0]);
-      let wrapped = false;
-      // break where a line would wrap round the far side of the globe
-      if(prev){
-        const [px] = P(prev[1], prev[0]), perDeg = Math.abs(P(prev[1], prev[0]+.01)[0]-px)*100;
-        wrapped = Math.abs(poly[i][0]-prev[0])>180 || Math.abs(x-px) > perDeg*180;
-      }
-      if(!prev || wrapped) c.moveTo(x,y); else c.lineTo(x,y);
-      prev = poly[i];
+  // half the width of the whole world at this zoom: any longer step is the map wrapping round, not coastline
+  const half = 180*100*Math.min(...[0,90].map(lo => Math.abs(P(0,lo+.01)[0]-P(0,lo)[0])));
+  for(const C of CHUNKS){
+    const q = [P(C.y0,C.x0), P(C.y0,C.x1), P(C.y1,C.x0), P(C.y1,C.x1)];
+    if(q.every(v => v[0]<-20) || q.every(v => v[0]>620) || q.every(v => v[1]<-20) || q.every(v => v[1]>620)) continue;
+    const size = Math.max(Math.abs(q[3][0]-q[0][0]), Math.abs(q[3][1]-q[0][1]));
+    if(size<1) continue;
+    // skip points that would land on the same few pixels
+    const skip = !DETAILED ? 1 : Math.max(1, Math.min(32, Math.floor(C.p.length*2/size)));
+    let prev = null, px = 0;
+    for(let i=0;;i=Math.min(i+skip, C.p.length-1)){
+      const p = C.p[i], [x,y] = P(p[1],p[0]);
+      const seam = prev && (Math.abs(p[0]-prev[0])>180 || Math.abs(x-px)>half || (Math.abs(p[0])>179.9 && Math.abs(prev[0])>179.9));
+      if(!prev || seam) c.moveTo(x,y); else c.lineTo(x,y);
+      prev = p; px = x;
+      if(i===C.p.length-1) break;
     }
   }
   c.stroke();
@@ -429,6 +491,9 @@ const ACS = [
  {id:'f15',  name:'F-15E Strike Eagle',   shape:'fighter', ss:1,   sf:.9,   vne:800, ceil:60000, tm:2.6, vd:650, spdMin:140, spdMax:800, vsMax:20000, vr:3.2, rr:170, pr:28, acro:true},
  {id:'typh', name:'Eurofighter Typhoon',  shape:'fighter', ss:1,   sf:.85,  vne:750, ceil:55000, tm:2.6, vd:650, spdMin:130, spdMax:750, vsMax:20000, vr:3.4, rr:210, pr:32, acro:true},
  {id:'raf',  name:'Dassault Rafale',      shape:'fighter', ss:1,   sf:.82,  vne:750, ceil:50000, tm:2.5, vd:650, spdMin:130, spdMax:750, vsMax:20000, vr:3.4, rr:210, pr:32, acro:true},
+ {id:'f35b', name:'F-35B Lightning II', shape:'fighter', ss:1, sf:.9, vne:700, ceil:50000, tm:2.3, vd:600, spdMin:130, spdMax:700, vsMax:15000, vr:2.8, rr:170, pr:26, acro:true},
+ {id:'j15',  name:'Shenyang J-15', shape:'fighter', ss:1, sf:.85, vne:700, ceil:50000, tm:2.3, vd:600, spdMin:130, spdMax:700, vsMax:15000, vr:3, rr:180, pr:28, acro:true},
+ {id:'mig29k', name:'MiG-29K', shape:'fighter', ss:1, sf:.85, vne:750, ceil:55000, tm:2.5, vd:650, spdMin:130, spdMax:750, vsMax:20000, vr:3.2, rr:200, pr:30, acro:true},
  {id:'f35',  name:'F-35A Lightning II',   shape:'fighter', ss:1,   sf:.9,   vne:700, ceil:50000, tm:2.3, vd:600, spdMin:140, spdMax:700, vsMax:15000, vr:2.8, rr:170, pr:26, acro:true},
  {id:'jas',  name:'Saab Gripen E',        shape:'fighter', ss:1,   sf:.82,  vne:700, ceil:50000, tm:2.3, vd:600, spdMin:130, spdMax:700, vsMax:15000, vr:3,   rr:220, pr:32, acro:true}
 ];
@@ -585,7 +650,7 @@ function flightUpdate(){
     const d = distToDest();
     if(d < tgt.alt/1000*3.2+45){ FLT.ph = 'des'; set('alt', 5000); set('vs', 3000); spd(250); say('Descending towards '+b.id); }
   } else if(FLT.ph==='des'){
-    if(distToDest()<45){
+    if(!b.carrier && distToDest()<45){
       useRunway(b); rebase(b.lat, b.lon);
       const r = runwayPos(), side = r.cross<0 ? -1 : 1, pt = (al,cr) => { const p = frameXY(al,cr); return toLL(p.x,p.y); };
       route = [];
@@ -654,18 +719,19 @@ function runwayPos(){
 }
 
 function lateral(){
-  if(S.loc==='CAP' && S.gs==='ARM' && runwayPos().along<1.5){ S.loc=S.gs=''; takeoffOrGoAround(); say('Too high or close — going around','warn'); return tgt.hdg; }
+  if(S.loc==='CAP' && S.gs==='ARM' && runwayPos().along<(RWY.id==='CVN'?.7:1.5)){ S.loc=S.gs=''; takeoffOrGoAround(); say('Too high or close — going around','warn'); return tgt.hdg; }
   if(S.loc){
     const r = runwayPos();
     if(S.loc==='ARM' && r.along>3 && Math.abs(r.cross) < Math.max(1.2, r.along*.16) && Math.abs(diff(S.hdg,RWY.crs))<100){
       S.loc='CAP'; S.hold=null; say('Localiser captured');
     }
     if(S.loc==='CAP'){
-      const ang = Math.atan(r.cross/clamp(r.along*.18, .45, 1.5))*R2D;
+      const ang = Math.atan(r.cross/clamp(r.along*.18, RWY.id==='CVN'?.15:.45, 1.5))*R2D;
       return headingFor(RWY.crs - clamp(ang,-40,40));
     }
   }
   if(S.lat==='ESC' && S.esc) return S.esc.hdg;
+  if(S.lat==='CVN' && window.OPS) return OPS.CVO.hdg;
   if(S.lat==='HOLD' && S.hold) return holdGuide();
   if(S.lat==='LNAV' && route.length){
     let p = toXY(route[S.wp].lat, route[S.wp].lon);
@@ -679,7 +745,11 @@ function lateral(){
 }
 
 function vertical(){
-  if(S.gs){
+  if(S.gs && RWY.id==='CVN'){           // steeper-ended deck approach: no flare, aim just past the stern
+    const r = runwayPos(), path = (r.along+.05)*6076*Math.tan(3*D2R);
+    if(S.gs==='ARM' && S.loc==='CAP' && r.along>.7 && S.alt-path>-200 && S.alt-path<900){ S.gs='CAP'; say('Glideslope captured'); }
+    if(S.gs==='CAP') return clamp(-Math.max(0,S.gsp-OPS.shipKt())*101.27*Math.tan(3*D2R) + (path-S.alt)*9, -1300, 700);
+  } else if(S.gs){
     const r = runwayPos(), path = r.along*6076*Math.tan(3*D2R) + 40;
     if(S.gs==='ARM' && S.loc==='CAP' && r.along>1.5 && S.alt-path>-120 && S.alt-path<700){ S.gs='CAP'; say('Glideslope captured'); }
     if(S.gs==='CAP'){
@@ -703,13 +773,14 @@ function copilot(){
 
 function touchdown(){
   const r = runwayPos();
-  const bad = !S.gear ? 'gear was up' : S.vs < -800 ? 'sink rate too high' : Math.abs(S.bank)>8 ? 'wing strike' :
-    (Math.abs(r.cross)>.03 || r.along>.05 || r.along<-RWY.len) ? 'off the runway' :
+  const cv = RWY.id==='CVN';
+  const bad = !S.gear ? 'gear was up' : S.vs < (cv?-1400:-800) ? 'sink rate too high' : Math.abs(S.bank)>8 ? 'wing strike' :
+    (Math.abs(r.cross)>.03 || r.along>(cv?.02:.05) || r.along<-RWY.len) ? (cv?'missed the deck':'off the runway') :
     Math.abs(diff(S.hdg,RWY.crs))>20 ? 'landed sideways' : S.ias>190*AC.ss ? 'far too fast' : '';
   const rate = Math.round(-S.vs);
   S.alt = 0; S.vs = 0; S.ground = true; S.bank = 0;
   if(bad){ S.phase='crash'; S.ap=S.at=false; S.ias=0; say('CRASH — '+bad+'. Pick a scenario to retry','bad'); }
-  else { S.phase='fly'; S.rollout = true; S.thr = 0; S.at = false; S.toga = false; S.hdg = RWY.crs;
+  else { S.phase='fly'; S.rollout = true; if(cv) S.deck = clamp(-r.along,0,.1); S.thr = 0; S.at = false; S.toga = false; S.hdg = RWY.crs;
     say('TOUCHDOWN '+rate+' ft/min — '+(rate<200?'butter!':rate<450?'good landing':'firm one')); }
 }
 
@@ -744,6 +815,7 @@ function step(dt){
   wxUpdate(dt); trafficUpdate(dt); escortUpdate(dt);
   if(S.hold) S.hold.t += dt;
   if(S.phase!=='fly') return;
+  if(S.ground && RWY.id==='CVN' && window.OPS){ OPS.deck(dt); return; }
   copilot();
   const tas = Math.max(1, S.ias*(1+S.alt*0.000017));
   const sinG = S.ground ? 0 : clamp(S.vs/(Math.max(tas,80)*101.27), -.4, .4);
@@ -1226,6 +1298,8 @@ function escortUpdate(dt){
 }
 
 setAircraft('a320'); wxFill(); trafficInit();
+const step_plane = step;
+const PLANE = {sel, tgt, say};
 </script>
 
 <script>
@@ -1437,12 +1511,30 @@ $('tinfo').addEventListener('click', e => {
   else if(e.target.id==='tgo' && SELT){ setAirport(SELT.id); syncInputs(); }
 });
 
+// drag a map with a finger or mouse; a drag never counts as a tap
+function draggable(cv, pan, btn){
+  let from = null, moved = false;
+  cv.addEventListener('pointerdown', e => { from = {x:e.clientX, y:e.clientY, px:pan.x, py:pan.y}; moved = false; });
+  cv.addEventListener('pointermove', e => {
+    if(!from) return;
+    const dx = e.clientX-from.x, dy = e.clientY-from.y;
+    if(!moved && Math.hypot(dx,dy)<8) return;
+    if(!moved){ moved = true; cv.setPointerCapture(e.pointerId); }
+    const s = 600/cv.getBoundingClientRect().width;
+    pan.x = clamp(from.px+dx*s, -900, 900); pan.y = clamp(from.py+dy*s, -900, 900); btn.hidden = false;
+  });
+  ['pointerup','pointercancel'].forEach(n => cv.addEventListener(n, () => from = null));
+  cv.addEventListener('click', e => { if(moved){ e.stopImmediatePropagation(); moved = false; } }, true);
+  btn.onclick = () => { pan.x = pan.y = 0; btn.hidden = true; };
+}
+const ndPan = {x:0, y:0};
+draggable($('nd'), ndPan, $('ndCentre'));
 function tapMap(e, which){
   if(pick(e, which)) return;
   const r = e.currentTarget.getBoundingClientRect();
   const px = (e.clientX-r.left)/r.width*600, py = (e.clientY-r.top)/r.height*600;
   let x, y;
-  if(which==='nd'){ const k = 270/RANGES[rng.nd]; x = S.x+(px-300)/k; y = S.y-(py-300)/k; }
+  if(which==='nd'){ const k = 270/RANGES[rng.nd]; x = S.x+(px-300-ndPan.x)/k; y = S.y-(py-300-ndPan.y)/k; }
   else { const k = 440/RANGES[rng.wx], h = S.hdg*D2R, sx = (px-300)/k, up = (545-py)/k;
     x = S.x + sx*Math.cos(h) + up*Math.sin(h); y = S.y - sx*Math.sin(h) + up*Math.cos(h); }
   const p = toLL(x,y); addWp(p.lat, p.lon);
@@ -1671,15 +1763,16 @@ function navLayer(c, pr, k, which){
 const qnhLine = () => `QNH ${Math.round(WX.qnh)} hPa  ${(WX.qnh*IN_PER_HPA).toFixed(2)} inHg ${WX.rate>.12?'▲':WX.rate<-.12?'▼':'●'}`;
 
 function drawND(){
-  const c = N, k = 270/RANGES[rng.nd], pr = (x,y) => [300+(x-S.x)*k, 300-(y-S.y)*k];
+  const c = N, k = 270/RANGES[rng.nd], ox = 300+ndPan.x, oy = 300+ndPan.y, pr = (x,y) => [ox+(x-S.x)*k, oy-(y-S.y)*k];
   c.clearRect(0,0,600,600); c.fillStyle = '#000'; c.fillRect(0,0,600,600);
   drawCoast(c, (lat,lon) => { const q = toXY(lat,lon); return pr(q.x,q.y); });
   if(ndWx){ c.save(); c.beginPath(); c.arc(300,300,290,0,7); c.clip(); paintWx(c,pr,k); c.restore(); }
   c.strokeStyle = '#243040'; c.lineWidth = 1;
-  for(const f of [.5,1]){ c.beginPath(); c.arc(300,300,270*f,0,7); c.stroke(); text(c, fmtNm(RANGES[rng.nd]*f)+' nm', 300, 300-270*f+12, '#667', 13); }
+  for(const f of [.5,1]){ c.beginPath(); c.arc(ox,oy,270*f,0,7); c.stroke(); text(c, fmtNm(RANGES[rng.nd]*f)+' nm', ox, oy-270*f+12, '#667', 13); }
   navLayer(c, pr, k, 'nd');
-  const h = tgt.hdg*D2R; c.setLineDash([3,7]); line(c,300,300,300+Math.sin(h)*250,300-Math.cos(h)*250,'#ff5cf0',2); c.setLineDash([]);
-  acSymbol(c,300,300,S.hdg,1);
+  if(S.lat==='HDG' && S.loc!=='CAP'){ const h = tgt.hdg*D2R; c.setLineDash([3,7]); line(c,ox,oy,ox+Math.sin(h)*250,oy-Math.cos(h)*250,'#ff5cf0',2); c.setLineDash([]); }
+  if(window.OPS) OPS.drawPlane(c,pr,k);
+  acSymbol(c,ox,oy,S.hdg,1);
   const ll = toLL(S.x,S.y), r = runwayPos();
   text(c,'N ▲',300,18,'#fff',15);
   text(c,`${ll.lat.toFixed(4)}, ${ll.lon.toFixed(4)}`,12,578,'#4fd8ff',15,'left');
@@ -1788,11 +1881,12 @@ function frame(now){
   if(MODE!=='plane'){ requestAnimationFrame(frame); return; }
   if(!paused){
     let t = dt*effRate();
-    while(t>0){ const h = Math.min(effRate()>12?.1:.05,t); step(h); t -= h; }
+    while(t>0){ const h = Math.min(effRate()>12?.1:.05,t); step(h); if(window.OPS && OPS.CSG.air) OPS.tick(h); t -= h; }
     const w = warnings();
     if(w && w!=='TURBULENCE' && now-warnT>(w==='TRAFFIC'?3000:700)){ warnT = now; beep(1200,.25); }
   }
   refresh();
+  if(window.OPS){ const g = OPS.CSG.on; $('plCsg').hidden = !g; $('plLaunch').hidden = !(S.ground && RWY.id==='CVN'); $('plLand').hidden = S.ground; }
   $('fInfo').textContent = FLT && S.phase==='fly' ? Math.round(distToDest())+' nm to '+FLT.to.id+' · about '+Math.round(distToDest()/Math.max(S.gsp,250)*3600/effRate()/60)+' min at '+effRate()+'×' : '';
   const v = PAGES[page];
   if(v.includes('pfd')) drawPFD();
@@ -1827,19 +1921,83 @@ function seaPath(a,b){
   const out = [b]; while(out[0]!==a) out.unshift(from[out[0]]);
   return out;
 }
+// nearest water to a point that falls on land
+function toSea(p){
+  if(!onLand(p.lat,p.lon)) return p;
+  for(let r=.2;r<=60;r+=.2) for(let a=0;a<360;a+=15){
+    const lat = p.lat + r*Math.cos(a*D2R)/60, lon = p.lon + r*Math.sin(a*D2R)/(60*Math.cos(p.lat*D2R));
+    if(!onLand(lat,lon)) return {lat, lon};
+  }
+  return p;
+}
+const inSuez = p => p.lat>29 && p.lat<31.8 && p.lon>32 && p.lon<33.5;    // the canal is meant to cross land
+function clearLeg(a,b){
+  const n = Math.ceil(dist(a,b)/Math.max(.2, dist(a,b)/800));
+  for(let i=1;i<n;i++) if(onLand(a.lat+(b.lat-a.lat)*i/n, wrap(a.lon+diff(b.lon,a.lon)*i/n+180)-180)) return false;
+  return true;
+}
+// A* over a grid around a leg that crosses land; returns the points to sail after a
+function aroundLand(a,b){
+  if((inSuez(a) && inSuez(b)) || clearLeg(a,b)) return [b];
+  const dx = diff(b.lon,a.lon), dy = b.lat-a.lat, span = Math.max(Math.abs(dx), Math.abs(dy));
+  const pad = Math.max(.4, span*.5), cell = Math.max(.004, span/200);
+  const x0 = Math.min(0,dx)-pad, y0 = Math.min(a.lat,b.lat)-pad;
+  const W = Math.ceil((Math.abs(dx)+2*pad)/cell)+1, Hh = Math.ceil((Math.abs(dy)+2*pad)/cell)+1;
+  const at = (i,j) => ({lat:y0+j*cell, lon:wrap(a.lon+x0+i*cell+180)-180});
+  const id = (x,lat) => Math.round((lat-y0)/cell)*W + Math.round((x-x0)/cell);
+  const start = id(0,a.lat), goal = id(dx,b.lat), gx = goal%W, gy = Math.floor(goal/W);
+  const wet = new Map(), sea = k => { if(k===start||k===goal) return true; let v = wet.get(k); if(v===undefined){ const p = at(k%W, Math.floor(k/W)); v = !onLand(p.lat,p.lon); wet.set(k,v); } return v; };
+  const cost = new Map([[start,0]]), from = new Map(), heap = [[0,start]];
+  const push = e => { let i = heap.push(e)-1; while(i){ const u = (i-1)>>1; if(heap[u][0]<=e[0]) break; heap[i] = heap[u]; i = u; } heap[i] = e; };
+  const pop = () => { const top = heap[0], e = heap.pop(); if(heap.length){ let i = 0; for(;;){ let k = 2*i+1; if(k>=heap.length) break; if(k+1<heap.length && heap[k+1][0]<heap[k][0]) k++; if(heap[k][0]>=e[0]) break; heap[i] = heap[k]; i = k; } heap[i] = e; } return top; };
+  let found = false;
+  while(heap.length){
+    const k = pop()[1]; if(k===goal){ found = true; break; }
+    const i = k%W, j = Math.floor(k/W);
+    for(let di=-1;di<=1;di++) for(let dj=-1;dj<=1;dj++){
+      const ni = i+di, nj = j+dj, m = nj*W+ni;
+      if((!di&&!dj) || ni<0 || nj<0 || ni>=W || nj>=Hh || !sea(m)) continue;
+      const g = cost.get(k) + Math.hypot(di,dj);
+      if(!cost.has(m) || g<cost.get(m)){ cost.set(m,g); from.set(m,k); push([g+Math.hypot(ni-gx,nj-gy), m]); }
+    }
+  }
+  if(!found) return [b];
+  const path = []; for(let k=from.get(goal); k!==undefined && k!==start; k=from.get(k)) path.unshift(at(k%W, Math.floor(k/W)));
+  path.push(b);
+  // straighten: jump to the furthest point still reachable over water
+  const out = []; let here = a;
+  for(let i=0;i<path.length;){
+    let j = i; while(j+1<path.length && clearLeg(here,path[j+1])) j++;
+    here = path[j]; out.push(here); i = j+1;
+  }
+  return out;
+}
 function plan(f,t){
+  if(window.OPS && OPS.CSG.on) return planGroup(t);
   if(f===t) return say('Pick two different ports');
   const A = PORTS[f], B = PORTS[t];
-  Object.assign(H, {lat:A[1], lon:A[2], spd:0, thr:0, rud:0, trail:[], wp:0, dest:t, mode:'ROUTE', ap:true});
-  H.route = [...seaPath(A[3],B[3]).map(n => ll(NODES[n])), {lat:B[1], lon:B[2]}];
+  const start = toSea({lat:A[1], lon:A[2]});
+  Object.assign(H, {lat:start.lat, lon:start.lon, spd:0, thr:0, rud:0, trail:[], wp:0, dest:t, mode:'ROUTE', ap:true});
+  H.route = []; let here = start;
+  for(const p of [...seaPath(A[3],B[3]).map(n => toSea(ll(NODES[n]))), toSea({lat:B[1], lon:B[2]})]){ H.route.push(...aroundLand(here,p)); here = p; }
   H.hdg = brg(H, H.route[0]); tgt.hdg = sel.hdg = Math.round(H.hdg)%360; tgt.spd = sel.spd = Math.min(top(), Math.round(top()*.9));
   say(A[0]+' → '+B[0]+', '+Math.round(left())+' nm. Autopilot engaged — pick a sim speed and sail');
 }
+// the strike group sails from where it is, joining the nearest sea lane
+function planGroup(t){
+  const B = PORTS[t], here0 = {lat:H.lat, lon:H.lon};
+  const from = Object.keys(NODES).reduce((a,b) => dist(here0,ll(NODES[b]))<dist(here0,ll(NODES[a])) ? b : a);
+  let here = here0; H.route = [];
+  for(const p of [...seaPath(from,B[3]).map(n => toSea(ll(NODES[n]))), toSea({lat:B[1], lon:B[2]})]){ H.route.push(...aroundLand(here,p)); here = p; }
+  Object.assign(H, {wp:0, dest:t, mode:'ROUTE', ap:true}); tgt.spd = sel.spd = 27;
+  say('Strike group → '+B[0]+', '+Math.round(left())+' nm');
+}
 function left(){ if(H.mode!=='ROUTE' || !H.route[H.wp]) return 0; let d = dist(H, H.route[H.wp]); for(let i=H.wp+1;i<H.route.length;i++) d += dist(H.route[i-1], H.route[i]); return d; }
-const nearPort = () => Object.values(PORTS).some(p => dist(H,{lat:p[1],lon:p[2]})<20);
-function rate(){ const v = +$('shRate').value; return H.ap && H.mode==='ROUTE' && H.dest && left()<15 ? Math.min(v,12) : v; }
+const nearPort = () => Object.values(PORTS).some(p => dist(H,{lat:p[1],lon:p[2]})<1.5);
+function rate(){ const v = +$('shRate').value; if(OPS.CSG.air) return Math.min(v,12); if(H.ap && H.mode==='INT') return Math.min(v,100); return H.ap && H.mode==='ROUTE' && H.dest && left()<15 ? Math.min(v,12) : v; }
 
 function step(dt){
+  worldStep(dt);
   let want = H.thr*top(), turn = H.rud*SHIPS[H.type][2];
   if(H.ap){
     let h = tgt.hdg; want = tgt.spd;
@@ -1852,6 +2010,7 @@ function step(dt){
       h = brg(H,p); tgt.hdg = sel.hdg = Math.round(h)%360;
       const d = left(); if(d<4) want = Math.min(want, 4+d*4);        // slow down for the berth
     }
+    if(H.mode==='INT'){ const q = intercept(); h = q.h; want = q.want; }
     const e = diff(h, H.hdg), max = SHIPS[H.type][2]*dt;
     H.hdg = wrap(H.hdg + (Math.abs(e)<=max ? e : Math.sign(e)*max));
     H.thr = clamp(want/top(), 0, 1);
@@ -1861,17 +2020,20 @@ function step(dt){
   const lat = H.lat + d*Math.cos(H.hdg*D2R)/60, lon = wrap(H.lon + d*Math.sin(H.hdg*D2R)/(60*Math.max(.1,Math.cos(H.lat*D2R))) + 180) - 180;
   if(!(H.ap && H.mode==='ROUTE') && onLand(lat,lon) && !onLand(H.lat,H.lon) && !nearPort()){ H.spd = 0; H.thr = 0; H.ap = false; say('AGROUND! Go astern to get off'); return; }
   H.lat = clamp(lat,-78,80); H.lon = lon;
+  if(Math.abs(H.spd)>1){ const s = stream(H.lat,H.lon,nowMs()), q = offset(H, s.dir, s.kt*.5*dt/3600); if(!onLand(q.lat,q.lon)) Object.assign(H,q); }   // tidal set
   H.trailT += d; if(H.trailT>Math.max(.2,d)){ H.trailT = 0; H.trail.push({lat:H.lat, lon:H.lon}); if(H.trail.length>1500) H.trail.shift(); }
 }
 
 const N = $('shNav').getContext('2d'), M = $('shMap').getContext('2d');
-function proj(){ const k = 270/Z[H.z], cl = Math.max(.25, Math.cos(H.lat*D2R)); return (lat,lon) => [300+diff(lon,H.lon)*60*cl*k, 300-(lat-H.lat)*60*k]; }
+const shPan = {x:0, y:0};
+function proj(){ const k = 270/Z[H.z], cl = Math.max(.25, Math.cos(H.lat*D2R)); return (lat,lon) => [300+shPan.x+diff(lon,H.lon)*60*cl*k, 300+shPan.y-(lat-H.lat)*60*k]; }
 function drawMap(){
   const c = M, P = proj(), k = 270/Z[H.z];
   c.fillStyle = '#000'; c.fillRect(0,0,600,600);
   drawCoast(c, P);
   c.fillStyle = '#35e06f'; for(const t of H.trail){ const q = P(t.lat,t.lon); c.fillRect(q[0]-1,q[1]-1,2,2); }
-  let prev = [300,300];
+  drawSea(c, P, k);
+  let prev = [300+shPan.x,300+shPan.y];
   H.route.slice(H.wp).forEach(w => { const q = P(w.lat,w.lon); line(c,prev[0],prev[1],q[0],q[1],'#ff5cf0',2); c.strokeStyle = '#fff'; c.beginPath(); c.arc(q[0],q[1],4,0,7); c.stroke(); prev = q; });
   const used = [];
   for(const [id,p] of Object.entries(PORTS)){
@@ -1879,7 +2041,8 @@ function drawMap(){
     box(c,q[0]-4,q[1]-4,8,8,id===H.dest?'#ffd400':'#4fd8ff');
     if(!used.some(u => Math.abs(u[0]-q[0])<50 && Math.abs(u[1]-q[1])<14)){ used.push(q); text(c, Z[H.z]>400 ? id : p[0], q[0], q[1]-13, '#4fd8ff', 12); }
   }
-  c.save(); c.translate(300,300); c.rotate(H.hdg*D2R); c.fillStyle = '#ffd400'; c.beginPath(); c.moveTo(0,-16); c.lineTo(7,-4); c.lineTo(7,13); c.lineTo(-7,13); c.lineTo(-7,-4); c.fill(); c.restore();
+  c.save(); c.translate(300+shPan.x,300+shPan.y); c.rotate(H.hdg*D2R); c.fillStyle = '#ffd400'; c.beginPath(); c.moveTo(0,-16); c.lineTo(7,-4); c.lineTo(7,13); c.lineTo(-7,13); c.lineTo(-7,-4); c.fill(); c.restore();
+  drawJet(c, P);
   const a = Math.abs(H.lat).toFixed(3)+(H.lat<0?'S':'N'), o = Math.abs(H.lon).toFixed(3)+(H.lon<0?'W':'E');
   text(c,a+'  '+o,12,578,'#4fd8ff',15,'left'); text(c,'N ▲',300,18,'#fff',15);
   c.strokeStyle = '#fff'; line(c,460,578,460+Math.min(130,Z[H.z]/2*k),578,'#888',2); text(c,(Z[H.z]/2)+' nm',588,560,'#888',12,'right');
@@ -1898,7 +2061,7 @@ function drawNav(){
   c.fillStyle = '#ffd400'; c.beginPath(); c.moveTo(300,84); c.lineTo(288,56); c.lineTo(312,56); c.fill();
   text(c,String(Math.round(H.hdg)%360).padStart(3,'0')+'°',300,265,'#35e06f',48);
   text(c,H.spd.toFixed(1)+' kt',300,325,'#fff',36);
-  text(c,H.ap?(H.mode==='ROUTE'?'AP ROUTE':'AP HDG'):'MANUAL',300,370,H.ap?'#35e06f':'#ffb52e',20);
+  text(c,H.ap?(H.mode==='ROUTE'?'AP ROUTE':H.mode==='INT'?'AP INTERCEPT':'AP HDG'):'MANUAL',300,370,H.ap?'#35e06f':'#ffb52e',20);
   text(c,SHIPS[H.type][0].toUpperCase(),12,22,'#8b98a8',15,'left');
   text(c,'RUDDER '+(H.ap||!H.rud?'MID':(H.rud<0?'PORT ':'STBD ')+Math.abs(Math.round(H.rud*35))+'°'),12,578,'#4fd8ff',15,'left');
   const d = left();
@@ -1937,18 +2100,322 @@ const zoom = d => H.z = clamp(H.z+d,0,Z.length-1);
 $('shIn').onclick = () => zoom(-1); $('shOut').onclick = () => zoom(1);
 $('shMap').onclick = e => {
   const r = e.target.getBoundingClientRect(), x = (e.clientX-r.left)/r.width*600, y = (e.clientY-r.top)/r.height*600, k = 270/Z[H.z];
+  const P = proj(), hit = ships.find(s => { const q = P(s.lat,s.lon); return Math.hypot(q[0]-x,q[1]-y)<22; });
+  if(hit){ selId = hit.id; return; }
   if(!H.route.length) H.wp = 0;
   H.dest = null;
-  H.route.push({lat:H.lat-(y-300)/k/60, lon:wrap(H.lon+(x-300)/k/60/Math.max(.25,Math.cos(H.lat*D2R))+180)-180});
+  H.route.push({lat:H.lat-(y-300-shPan.y)/k/60, lon:wrap(H.lon+(x-300-shPan.x)/k/60/Math.max(.25,Math.cos(H.lat*D2R))+180)-180});
   say('Waypoint added — press FOLLOW ROUTE. Keep your legs clear of land');
 };
+
+const shipStep = step;
+/* ===== SEA PICTURE: weather radar, tides, traffic, interception, carrier strike group ===== */
+const NAVIES = {
+  US:{label:'United States', carrier:'USS Gerald R. Ford', jet:'f18',   pos:[36.4,-74.2], escorts:['Arleigh Burke destroyer','Arleigh Burke destroyer','Ticonderoga cruiser','Supply ship']},
+  UK:{label:'United Kingdom',carrier:'HMS Queen Elizabeth',jet:'f35b',  pos:[49.7,-4.2],  escorts:['Type 45 destroyer','Type 23 frigate','Type 23 frigate','Tide-class tanker']},
+  FR:{label:'France',        carrier:'Charles de Gaulle',  jet:'raf',   pos:[42.3,6.0],   escorts:['Horizon destroyer','FREMM frigate','FREMM frigate','Supply ship']},
+  IT:{label:'Italy',         carrier:'ITS Cavour',         jet:'f35b',  pos:[39.2,17.8],  escorts:['Horizon destroyer','FREMM frigate','Supply ship']},
+  CN:{label:'China',         carrier:'Liaoning',           jet:'j15',   pos:[34.8,122.0], escorts:['Type 055 cruiser','Type 052D destroyer','Type 054A frigate','Type 901 supply ship']},
+  IN:{label:'India',         carrier:'INS Vikrant',        jet:'mig29k',pos:[16.8,71.2],  escorts:['Kolkata-class destroyer','Talwar-class frigate','Supply ship']}
+};
+// this code lives inside the ship sim, so the aircraft's own settings are reached through PLANE
+const note = m => { say(m); PLANE.say(m); };
+const CVN_TYPE = SHIPS.push(['Aircraft carrier',30,1.2])-1;
+{ const o = new Option('Aircraft carrier', CVN_TYPE); o.hidden = true; $('shType').appendChild(o); }
+const CSG = {on:false, nation:'US', air:false, escorts:[]};
+const CV = {id:'CVN', name:'Carrier', rwy:'DECK', lat:0, lon:0, crs:0, len:.17, carrier:true};
+const CVO = {on:false, ph:'', hdg:0};          // what the jet is doing: 'ret' returning, 'final', 'over' circling a ship
+let ships = [], cells = [], selId = null, uid = 0, simT = 0, radarOn = true, tideOn = false, ahead = 0, spawnT = 0;
+const offset = (p, brgDeg, nm) => ({lat:clamp(p.lat + nm*Math.cos(brgDeg*D2R)/60,-78,80), lon:wrap(p.lon + nm*Math.sin(brgDeg*D2R)/(60*Math.max(.1,Math.cos(p.lat*D2R)))+180)-180});
+const rand = (a,b) => a+Math.random()*(b-a);
+const move = (o, hdg, kt, dt) => Object.assign(o, offset(o, hdg, kt*dt/3600));
+const nowMs = () => Date.now() + simT*1000;
+
+/* --- tides: a simple made-up model (two tidal cycles beating into springs and neaps) --- */
+function tide(lat, lon, ms){
+  const hr = ms/3600000, ph = lon*D2R*2 + lat*D2R*3;
+  const a = 2*Math.PI*hr/12.42 + ph, b = 2*Math.PI*hr/12 + ph;
+  return {height: 2.6 + 1.7*Math.sin(a) + .6*Math.sin(b), rate: 1.1*Math.cos(a) + .4*Math.cos(b), set: wrap(70 + lat*11 + lon*7)};
+}
+const stream = (lat,lon,ms) => { const t = tide(lat,lon,ms); return {kt:Math.abs(t.rate), dir:wrap(t.set + (t.rate<0?180:0))}; };
+
+/* --- weather cells drift with the wind --- */
+const sea = {dir:240, kt:18};                  // wind FROM dir
+function newCell(anywhere){
+  const p = offset(H, anywhere ? rand(0,360) : sea.dir+rand(-60,60), anywhere ? rand(5,150) : rand(100,170));
+  return {lat:p.lat, lon:p.lon, r:rand(5,26), i:Math.random()**1.5};
+}
+const rainAt = (p, hours) => cells.reduce((m,c) => { const q = offset(c, sea.dir+180, sea.kt*.7*hours), d = dist(p,q); return d<c.r ? Math.max(m, c.i*(1-d/c.r*.5)) : m; }, 0);
+const rainName = v => v<.05 ? 'dry' : v<.3 ? 'light rain' : v<.6 ? 'heavy rain' : 'thunderstorm';
+
+/* --- other ships --- */
+const KINDS = [['Container ship',12,21],['Tanker',9,15],['Bulk carrier',10,14],['Ferry',16,24],['Fishing boat',3,9]];
+function addShip(hostile){
+  for(let n=0;n<40;n++){
+    const p = offset(H, rand(0,360), hostile ? rand(6,16) : rand(3,45));
+    if(onLand(p.lat,p.lon)) continue;
+    const k = KINDS[Math.floor(Math.random()*KINDS.length)];
+    const s = {id:++uid, lat:p.lat, lon:p.lon, hdg:rand(0,360), hostile:!!hostile,
+      name: hostile ? 'HOSTILE '+uid : 'MV '+['Albatross','Meridian','Northern Star','Coral','Vega','Horizon','Puffin','Atlas'][uid%8]+' '+uid,
+      type: hostile ? 'Unidentified warship (fictional)' : k[0], kt: hostile ? rand(14,22) : rand(k[1],k[2]), out:null, held:0};
+    ships.push(s); return s;
+  }
+  return null;
+}
+const selected = () => ships.find(s => s.id===selId);
+function cpa(s){        // closest point of approach, assuming neither ship turns
+  const cl = Math.cos(H.lat*D2R), rx = diff(s.lon,H.lon)*60*cl, ry = (s.lat-H.lat)*60;
+  const vx = Math.sin(s.hdg*D2R)*s.kt - Math.sin(H.hdg*D2R)*H.spd, vy = Math.cos(s.hdg*D2R)*s.kt - Math.cos(H.hdg*D2R)*H.spd;
+  const t = Math.max(0, -(rx*vx+ry*vy)/Math.max(vx*vx+vy*vy, 1e-6));
+  return {d:Math.hypot(rx+vx*t, ry+vy*t), min:t*60};
+}
+function startIntercept(){
+  const s = selected(); if(!s) return note('Tap a ship on the chart first');
+  if(s.out!=null) return note(s.name+' is already leaving');
+  H.mode = 'INT'; H.ap = true; H.target = s.id; s.held = 0;
+  if(+$('shRate').value<12) $('shRate').value = '12';
+  note('Intercepting '+s.name+(top()<=s.kt ? ' — warning: it is faster than you' : ''));
+}
+// steering while intercepting: aim ahead of it, then sit 0.4 nm off its quarter
+function intercept(){
+  const s = ships.find(q => q.id===H.target);
+  if(!s){ H.mode = 'HDG'; tgt.hdg = sel.hdg = Math.round(H.hdg)%360; note('Contact lost'); return {h:H.hdg, want:tgt.spd}; }
+  const slot = offset(s, s.hdg+140, .4), d = dist(H,slot);
+  const lead = d>1 ? offset(slot, s.hdg, s.kt*Math.min(.5, d/Math.max(top(),10))) : offset(slot, s.hdg, .5);
+  const h = brg(H,lead), along = d*Math.cos(diff(brg(H,slot), s.hdg)*D2R);
+  tgt.hdg = sel.hdg = Math.round(h)%360;
+  return {h, want: d>1 ? top() : clamp(s.kt + along*25, 0, top()), d};
+}
+
+function worldStep(dt){
+  simT += dt;
+  for(const c of cells) move(c, sea.dir+180, sea.kt*.7, dt);
+  cells = cells.filter(c => dist(H,c)<220);
+  while(cells.length<14) cells.push(newCell(cells.length<8));
+  for(const s of ships){
+    if(s.out!=null) s.hdg = wrap(s.hdg + clamp(diff(s.out,s.hdg), -2*dt, 2*dt));
+    const next = offset(s, s.hdg, s.kt*dt/3600 + .4);
+    if(onLand(next.lat,next.lon)) { s.hdg = wrap(s.hdg+25); continue; }
+    move(s, s.hdg, s.kt, dt);
+    if(H.mode==='INT' && H.target===s.id && s.hostile && s.out==null){
+      s.held = dist(H,s)<1 ? s.held+dt : 0;
+      if(s.held>60){ s.out = brg(H,s); s.kt = 20; note(s.name+' has turned away — shadowing it out of the area'); }
+    }
+    if(s.out!=null && H.target===s.id && H.mode==='INT'){ s.held += dt; if(s.held>400){ s.gone = true; H.mode = 'HDG'; tgt.hdg = sel.hdg = Math.round(H.hdg)%360; note('Interception complete — '+s.name+' has left'); } }
+  }
+  ships = ships.filter(s => !s.gone && dist(H,s)<120);
+  spawnT -= dt;
+  if(spawnT<=0){ spawnT = 90; if(ships.filter(s => !s.hostile).length<10) addShip(false); }
+  // escorts keep station around the carrier
+  if(CSG.on) CSG.escorts.forEach((e,i) => {
+    const st = [[0,1.4],[65,1.2],[-65,1.2],[180,1.0]][i], p = offset(H, H.hdg+st[0], st[1]), d = dist(e,p);
+    if(d>8){ Object.assign(e, p); e.hdg = H.hdg; return; }
+    const want = d>.15 ? brg(e,p) : H.hdg;
+    e.hdg = wrap(e.hdg + clamp(diff(want,e.hdg), -3*dt, 3*dt));
+    move(e, e.hdg, clamp(H.spd + (d>.15 ? d*20 : 0), 0, 34), dt);
+  });
+}
+
+/* --- the carrier deck and the jet --- */
+function placeDeck(){
+  const stern = offset(H, H.hdg+180, .085);
+  Object.assign(CV, {lat:stern.lat, lon:stern.lon, crs:wrap(H.hdg)});
+  if(RWY.id==='CVN') Object.assign(RWY, {lat:CV.lat, lon:CV.lon, crs:CV.crs});
+  if(DEST===CV && route.length===1) route[0] = {lat:CV.lat, lon:CV.lon};
+}
+function pinToDeck(){ const r = rwyXY(), h = RWY.crs*D2R; S.x = r.x + Math.sin(h)*S.deck; S.y = r.y + Math.cos(h)*S.deck; S.hdg = S.trk = RWY.crs; }
+function deck(dt){
+  if(S.toga && !S.cat){ S.cat = true; S.deck = .03; note('Catapult — hold on'); }
+  if(S.cat){
+    S.thr = 1; S.ias += 62*dt; S.deck += S.ias/3600*dt*.6; pinToDeck(); S.gsp = S.ias;
+    if(S.ias>=165){
+      Object.assign(S, {cat:false, ground:false, toga:false, alt:80, vs:1800, gear:false, flaps:2, ap:true, at:true, lat:'HDG', vert:'ALT'});
+      PLANE.tgt.hdg = PLANE.sel.hdg = Math.round(RWY.crs)%360; PLANE.tgt.alt = PLANE.sel.alt = 4000; PLANE.tgt.vs = PLANE.sel.vs = 4000; PLANE.tgt.spd = PLANE.sel.spd = 300;
+      note('Airborne off the '+CV.name);
+    }
+    return;
+  }
+  if(S.rollout){
+    S.ias = Math.max(0, S.ias - 48*dt); S.deck = Math.min(.16, S.deck + S.ias/3600*dt*.6);
+    if(!S.ias){ S.rollout = false; S.ap = false; S.loc = S.gs = ''; CSG.air = false; CVO.on = false; note('Trapped aboard the '+CV.name+'. Press TAKEOFF to launch again'); }
+  } else S.ias = 0;
+  S.thr = S.rollout ? 0 : S.thr; S.vs = 0; S.bank = 0; S.pitch = 0; S.gsp = S.ias; pinToDeck();
+}
+function formGroup(){
+  const n = NAVIES[$('csgNat').value]; CSG.on = true; CSG.nation = $('csgNat').value; CSG.air = false; CVO.on = false;
+  H.type = CVN_TYPE; Object.assign(H, {lat:n.pos[0], lon:n.pos[1], hdg:240, spd:20, thr:20/30, rud:0, ap:true, mode:'HDG', route:[], wp:0, dest:null, trail:[], z:3});
+  Object.assign(H, toSea(H)); tgt.hdg = sel.hdg = 240; tgt.spd = sel.spd = 25; $('shRate').value = '1';
+  CSG.escorts = n.escorts.map((name,i) => Object.assign(offset(H, i*90, 1.2), {name, hdg:240}));
+  ships = []; cells = []; selId = null;
+  CV.name = n.carrier; placeDeck();
+  if(!AIRPORTS.includes(CV)) AIRPORTS.push(CV);
+  for(const id of ['apSel','fTo']){ let o = $(id).querySelector('option[value=CVN]'); if(!o){ o = new Option('', 'CVN'); $(id).appendChild(o); } o.textContent = 'CVN  '+n.carrier; }
+  if(RWY.id==='CVN') boardJet();
+  note(n.label+' carrier strike group formed. Steer it, plan a voyage, or launch the jet');
+}
+function endGroup(){
+  if(!CSG.on) return;
+  if(CSG.air) return note('Recover the jet first');
+  CSG.on = false; CSG.escorts = []; H.type = 4; $('shType').value = '4';
+  if(RWY.id==='CVN'){ setAirport('EGLL'); syncInputs(); }
+  if(DEST===CV) setDest('');
+  AIRPORTS.splice(AIRPORTS.indexOf(CV),1);
+  for(const id of ['apSel','fTo']) $(id).querySelector('option[value=CVN]').remove();
+  note('Strike group stood down — you are now in a frigate');
+}
+function boardJet(){           // put the air wing's jet on the deck
+  placeDeck();
+  setAircraft(NAVIES[CSG.nation].jet); DEST = FLT = null; setAirport('CVN');
+  S.deck = .03; S.cat = false; pinToDeck(); syncInputs(); listWps();
+}
+function launch(){
+  if(!CSG.on) return note('Form a carrier strike group first');
+  if(CSG.air){ show('plane'); return; }
+  boardJet(); S.toga = true; CSG.air = true; show('plane');
+}
+function recover(){
+  if(!CSG.on) return note('Form a carrier strike group first');
+  if(S.ground || S.phase!=='fly') return note('The jet is not airborne');
+  if(!AC.acro) return note('Only the fighter can land on the carrier');
+  if(S.hold) S.hold = null; if(S.esc) endEscort();
+  DEST = FLT = null; route = []; useRunway(CV); placeDeck();
+  CVO.on = true; CVO.ph = 'ret'; CSG.air = true; S.ap = true; S.at = true; S.loc = S.gs = ''; S.lat = 'CVN'; S.copilot = true;
+  H.mode = 'HDG'; H.ap = true; tgt.hdg = sel.hdg = Math.round(H.hdg)%360; tgt.spd = sel.spd = 22;    // carrier holds a steady course
+  note('Recovery: returning to the '+CV.name);
+}
+function overfly(){
+  const s = selected();
+  if(!s) return note('Tap a ship on the chart first');
+  if(!CSG.air || S.ground) return note('Launch the jet first');
+  CVO.on = true; CVO.ph = 'over'; CVO.id = s.id; S.ap = true; S.at = true; S.loc = S.gs = ''; S.lat = 'CVN';
+  note('Jet is flying out to look at '+s.name);
+}
+const want = (k,v) => PLANE.sel[k] = PLANE.tgt[k] = clamp(Math.round(v), FIELDS[k].min, FIELDS[k].max);
+function jetStep(){
+  if(S.ground || S.phase!=='fly') { if(S.phase!=='fly') CSG.air = false; return; }
+  if(FLT && FLT.to===CV && gcDist(toLL(S.x,S.y), CV)<30) recover();
+  if(!CVO.on) return;
+  if(!S.ap){ CVO.on = false; note('You have control — press LAND ON CARRIER to resume the automatic landing'); return; }
+  const me = toLL(S.x,S.y);
+  if(CVO.ph==='over'){
+    const s = ships.find(q => q.id===CVO.id); if(!s){ recover(); return; }
+    const d = gcDist(me,s); S.lat = 'CVN';
+    CVO.hdg = headingFor(wrap(gcBrg(me,s) + (d<2.5 ? 90 - clamp((d-1)*40,-40,40) : 0)));
+    want('alt', d<8 ? 1500 : 5000); want('vs', 4000); want('spd', d<8 ? 250 : 400);
+    return;
+  }
+  if(RWY.id!=='CVN'){ CVO.on = false; return; }
+  const r = runwayPos();
+  if(CVO.ph==='ret'){
+    const side = r.cross<0 ? -1 : 1;
+    const q = r.along<3 ? frameXY(8, side*3) : frameXY(7, 0), p = toLL(q.x,q.y), d = gcDist(me,p), far = gcDist(me,CV);
+    S.lat = 'CVN'; CVO.hdg = headingFor(gcBrg(me,p));
+    want('alt', far>30 ? 5000 : 1500); want('vs', 3000); want('spd', far>30 ? 350 : far>12 ? 230 : 170);
+    if(r.along>3 && (d<1.5 || (Math.abs(r.cross)<1 && Math.abs(diff(S.hdg,RWY.crs))<45))){
+      CVO.ph = 'final'; S.lat = 'HDG'; S.loc = 'ARM'; S.gs = 'ARM'; want('hdg', RWY.crs); want('spd', 145); note('Lining up with the deck');
+    }
+  } else if(CVO.ph==='final' && !S.loc && !S.gs){ CVO.ph = 'ret'; note('Going around for another try','warn'); }
+}
+
+function tick(dt){              // one step of the shared world while the jet is out
+  if(!CSG.on) return;
+  shipStep(dt); placeDeck(); jetStep();
+}
+
+/* --- drawing --- */
+function hull(c, q, hdg, col, len){ c.save(); c.translate(q[0],q[1]); c.rotate(hdg*D2R); c.fillStyle = col; c.beginPath(); c.moveTo(0,-len); c.lineTo(len*.45,-len*.3); c.lineTo(len*.45,len); c.lineTo(-len*.45,len); c.lineTo(-len*.45,-len*.3); c.fill(); c.restore(); }
+function drawSea(c, P, k){           // under the own-ship symbol
+  if(radarOn) for(const cell of cells){
+    const p = offset(cell, sea.dir+180, sea.kt*.7*ahead), q = P(p.lat,p.lon), r = cell.r*k;
+    if(r<2 || q[0]<-r || q[0]>600+r || q[1]<-r || q[1]>600+r) continue;
+    const col = cell.i>.6 ? '255,60,60' : cell.i>.3 ? '255,210,0' : '40,210,90';
+    const g = c.createRadialGradient(q[0],q[1],0,q[0],q[1],r); g.addColorStop(0,`rgba(${col},.55)`); g.addColorStop(.6,'rgba(40,210,90,.3)'); g.addColorStop(1,'rgba(40,210,90,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(q[0],q[1],r,0,7); c.fill();
+  }
+  if(tideOn && Z[H.z]<=150){
+    const span = 600/k/60, cl = Math.max(.25,Math.cos(H.lat*D2R)), ms = nowMs()+ahead*3600000;
+    for(let i=-3;i<=3;i++) for(let j=-3;j<=3;j++){
+      const lat = H.lat + i*span/7, lon = H.lon + j*span/7/cl;
+      if(onLand(lat,lon)) continue;
+      const s = stream(lat,lon,ms), q = P(lat,lon), n = 8+s.kt*12, ux = Math.sin(s.dir*D2R), uy = -Math.cos(s.dir*D2R), x = q[0]+ux*n, y = q[1]+uy*n;
+      line(c,q[0],q[1],x,y,'#9d8cff',1.5); line(c,x,y,x-ux*5-uy*3,y-uy*5+ux*3,'#9d8cff',1.5); line(c,x,y,x-ux*5+uy*3,y-uy*5-ux*3,'#9d8cff',1.5);
+    }
+  }
+  if(CSG.on) for(const e of CSG.escorts){ const q = P(e.lat,e.lon); hull(c,q,e.hdg,'#4fd8ff',9); }
+  for(const s of ships){
+    const q = P(s.lat,s.lon), col = s.hostile ? '#ff4747' : '#35e06f';
+    hull(c,q,s.hdg,col,8);
+    const v = offset(s, s.hdg, s.kt*.1), qv = P(v.lat,v.lon); line(c,q[0],q[1],qv[0],qv[1],col,1);
+    if(s.hostile || s.id===selId) text(c,s.name,q[0],q[1]-18,col,12);
+    if(s.id===selId){ c.strokeStyle = '#ffd400'; c.lineWidth = 2; c.beginPath(); c.arc(q[0],q[1],14,0,7); c.stroke(); }
+  }
+}
+function drawJet(c, P){              // on the sea chart: the jet, plus a side view while it comes aboard
+  if(!CSG.on || !CSG.air) return;
+  const p = toLL(S.x,S.y), q = P(p.lat,p.lon);
+  c.save(); c.translate(q[0],q[1]); c.rotate(S.hdg*D2R); c.fillStyle = '#ff5cf0'; c.beginPath(); c.moveTo(0,-13); c.lineTo(10,8); c.lineTo(0,3); c.lineTo(-10,8); c.fill(); c.restore();
+  text(c,'JET '+Math.round(S.alt)+' ft · '+gcDist(p,CV).toFixed(1)+' nm',12,556,'#ff5cf0',15,'left');
+  if(RWY.id!=='CVN') return;
+  const r = runwayPos(); if(r.along>8 || r.along<-.3 || (!CVO.on && !S.rollout)) return;
+  box(c,10,30,300,150,'rgba(8,14,22,.92)','#456');
+  const X = al => 260 - al*(230/Math.max(1, Math.min(8, Math.ceil(r.along+.3)))), Y = alt => 150 - Math.min(alt,2600)/2600*100;
+  box(c,10,151,300,28,'#0b3350');
+  box(c,X(0),148,Math.max(16,X(-CV.len)-X(0)),6,'#9aa6b2');
+  c.setLineDash([4,4]); line(c,X(-.05),150,X(Math.min(8,Math.ceil(r.along+.3))), Y((Math.min(8,Math.ceil(r.along+.3))+.05)*318),'#4fd8ff',1); c.setLineDash([]);
+  const x = X(r.along), y = Y(S.alt)-2; c.fillStyle = '#ffd400'; c.beginPath(); c.moveTo(x+11,y); c.lineTo(x-9,y-4); c.lineTo(x-7,y-11); c.lineTo(x-2,y-4); c.closePath(); c.fill();
+  text(c,'LANDING CAMERA',18,44,'#8b98a8',12,'left');
+  text(c,Math.max(0,r.along).toFixed(1)+' nm · '+Math.round(S.alt)+' ft · '+Math.round(S.ias)+' kt',160,166,'#fff',13);
+}
+function drawPlane(c, pr, k){        // ships as seen on the aircraft's ND
+  if(!CSG.on) return;
+  const mark = (s, col, len, label) => { const q = toXY(s.lat,s.lon), m = pr(q.x,q.y); if(Math.hypot(m[0]-300,m[1]-300)>290) return; hull(c,m,s.hdg,col,len); if(label) text(c,label,m[0],m[1]+len+10,col,11); };
+  mark({lat:H.lat,lon:H.lon,hdg:H.hdg}, '#9aa6b2', 11, 'CARRIER');
+  if(k>10) CSG.escorts.forEach(e => mark(e,'#4fd8ff',6));
+  ships.forEach(s => mark(s, s.hostile?'#ff4747':'#35e06f', 6, s.hostile?s.name:''));
+}
+const tideCv = $('shTide').getContext('2d');
+let infoT = 0, lastHtml = '';
+function panel(){
+  const now = nowMs(), t = tide(H.lat,H.lon,now), st = stream(H.lat,H.lon,now), c = tideCv;
+  c.fillStyle = '#000'; c.fillRect(0,0,600,140);
+  c.strokeStyle = '#9d8cff'; c.lineWidth = 2; c.beginPath();
+  for(let h=0;h<=24;h+=.5){ const y = 128 - tide(H.lat,H.lon,now+h*3600000).height/5*100; h ? c.lineTo(20+h*23.3,y) : c.moveTo(20,y); }
+  c.stroke();
+  for(const h of [0,6,12,18,24]) text(c, h?'+'+h+'h':'now', Math.min(575,Math.max(25,20+h*23.3)), 132, '#8b98a8', 12);
+  line(c,20+ahead*23.3,8,20+ahead*23.3,122,'#ffd400',2);
+  text(c,`tide ${t.height.toFixed(1)} m ${t.rate>0?'rising':'falling'} · stream ${st.kt.toFixed(1)} kt to ${pad3(st.dir)}°`,300,14,'#fff',15);
+  const fc = [0,3,6,12].map(h => (h?'+'+h+'h ':'Now ')+rainName(rainAt(offset(H,H.hdg,H.spd*h),h))).join(' · ');
+  $('shWx').textContent = `Wind ${pad3(sea.dir)}° ${Math.round(sea.kt)} kt. Forecast on this heading: ${fc}`;
+  const s = selected();
+  if(s){ const a = cpa(s);
+    $('shContact').textContent = `${s.name} · ${s.type} · ${s.kt.toFixed(0)} kt heading ${pad3(s.hdg)}° · ${dist(H,s).toFixed(1)} nm · closest ${a.d.toFixed(1)} nm in ${Math.round(a.min)} min`+(s.out!=null?' · leaving':'');
+  } else $('shContact').textContent = ships.length+' vessels around you. Tap one on the chart.';
+  $('csgSt').textContent = !CSG.on ? '' : CV.name+(CSG.air ? ' · jet airborne'+(CVO.on ? ({ret:', returning',final:', landing',over:', looking at a ship'})[CVO.ph] : '') : ' · jet on deck');
+  $('shType').value = String(H.type); $('shType').disabled = CSG.on;
+  $('shInt').classList.toggle('on', H.ap && H.mode==='INT'); $('shRadar').classList.toggle('on',radarOn); $('shTides').classList.toggle('on',tideOn);
+}
+for(const [id,n] of Object.entries(NAVIES)) $('csgNat').appendChild(new Option(n.label+' — '+n.carrier, id));
+$('csgGo').onclick = formGroup; $('csgEnd').onclick = endGroup; $('csgLaunch').onclick = launch;
+$('csgLand').onclick = () => { recover(); };
+$('csgOver').onclick = overfly;
+$('plShip').onclick = () => show('ship'); $('plLand').onclick = recover; $('plLaunch').onclick = () => { if(S.ground && RWY.id==='CVN'){ S.toga = true; CSG.air = true; } else if(!CSG.air) launch(); };
+$('shRadar').onclick = () => radarOn = !radarOn; $('shTides').onclick = () => tideOn = !tideOn;
+$('shAhead').onchange = e => ahead = +e.target.value;
+$('shInt').onclick = startIntercept;
+$('shSpawn').onclick = () => { const s = addShip(true); if(!s) return note('No open water nearby to spawn into'); selId = s.id; note(s.name+' spotted '+dist(H,s).toFixed(0)+' nm away — press INTERCEPT'); };
+for(let i=0;i<8;i++) addShip(false);
+draggable($('shMap'), shPan, $('shCentre'));
+window.stepPlane = step_plane;
+window.OPS = {CSG, CVO, tick, deck, drawPlane, shipKt:() => H.spd, ships:() => ships};
 
 let last = performance.now();
 function frame(now){
   const dt = Math.min(.1,(now-last)/1000); last = now;
   if(MODE==='ship'){
-    if(!H.paused){ let t = dt*rate(); while(t>1e-6){ const h = Math.min(rate()>100?2:.25, t); step(h); t -= h; } }
-    drawNav(); drawMap();
+    if(!H.paused){ let t = dt*rate(); while(t>1e-6){
+      if(OPS.CSG.air){ const h = Math.min(.1, t); window.stepPlane(h); tick(h); t -= h; }
+      else { const h = Math.min(rate()>100?2:.25, t); step(h); if(OPS.CSG.on) placeDeck(); t -= h; } } }
+    drawNav(); drawMap(); panel();
     for(const k in fields){ const el = $('sh-'+k), inp = el.querySelector('input'); el.classList.toggle('pending', sel[k]!==tgt[k]); if(document.activeElement!==inp && +inp.value!==sel[k] || inp.value==='') inp.value = sel[k]; el.querySelector('small').textContent = 'ACTIVE '+tgt[k]; }
     $('shAp').classList.toggle('on',H.ap); $('shRoute').classList.toggle('on',H.ap&&H.mode==='ROUTE'); $('shHdg').classList.toggle('on',H.ap&&H.mode==='HDG');
     if(document.activeElement!==$('shThr')) $('shThr').value = Math.round(H.thr*100);
@@ -1966,6 +2433,11 @@ $('shipMain').hidden = true;
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => show(b.dataset.mode));
 document.querySelectorAll('.toMenu').forEach(b => b.onclick = () => show('menu'));
 plan('SOU','NYC'); requestAnimationFrame(frame);
+const first = [H.lat, H.lon];
+COAST_READY.then(ok => {   // redo the opening voyage on the detailed coast, unless it has already sailed
+  if(ok && H.lat===first[0] && H.lon===first[1] && H.dest==='NYC') plan('SOU','NYC');
+  if(!ok) say('Detailed coastline did not load (no internet?) — using the rough one');
+});
 window.SHIPSIM = {H, plan, step, left};
 })();
 </script>
