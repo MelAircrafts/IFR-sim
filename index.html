@@ -29,6 +29,15 @@
   .win small{display:block;margin-top:5px;color:var(--mag);font:600 12px ui-monospace,monospace}
   @keyframes pulse{50%{filter:brightness(1.35)}}
   [hidden]{display:none!important}
+  #settings{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:12px}
+  #settings .sbox{width:min(460px,100%);max-height:100%;overflow:auto;display:grid;gap:12px;background:var(--panel)}
+  #settings h3{font-size:12px;letter-spacing:1.5px;color:var(--dim);text-transform:uppercase;margin-bottom:6px}
+  #settings .sw{width:34px;height:34px;padding:0;border-radius:50%;border:2px solid #465364}
+  #settings .sw.sel{border-color:#fff;box-shadow:0 0 0 2px var(--grn)}
+  #settings input[type=color]{width:42px;height:34px;padding:0;border:1px solid #465364;border-radius:6px;background:none}
+  #altBar{height:12px;border-radius:6px;margin-top:8px}
+  #altLab{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-top:3px}
+  #settings small{color:var(--dim);display:block;margin-top:5px}
   #menu{position:fixed;inset:0;z-index:9;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center}
   #menu h2{font-size:28px;letter-spacing:2px} #menu p{color:var(--amb);font-weight:700}
   #menu button{width:min(320px,100%);font-size:20px;padding:18px}
@@ -86,6 +95,22 @@
   <p>Made by Jack H</p>
   <button data-mode="plane">✈ PLANE SIM<small>Fly the world, airport to airport</small></button>
   <button data-mode="ship">⚓ SHIP SIM<small>Sail the oceans, port to port</small></button>
+  <button class="openSet">⚙ SETTINGS<small>Earth map, colours, altitude path</small></button>
+</div>
+<div id="settings" hidden>
+  <div class="card sbox" role="dialog" aria-label="Settings">
+    <div class="row" style="justify-content:space-between"><h1>⚙ Settings</h1><button id="setClose">Close ✕</button></div>
+    <div><h3>Map look</h3>
+      <div class="row"><button id="setEarth">🌍 Earth mode</button><button id="setTex">Texture lines</button><button id="setCities">🏙 City names</button><button id="setBorder">Country borders</button></div>
+      <small>Earth mode colours the land (forests, deserts, mountains, ice) and the sea. Texture lines add contour and ridge detail. Off by default.</small></div>
+    <div><h3>Plane colour</h3><div class="row" id="swPlane"></div></div>
+    <div><h3>Ship colour</h3><div class="row" id="swShip"></div></div>
+    <div><h3>Flight path</h3>
+      <div class="row"><button id="setAlt">📈 Colour path by altitude</button></div>
+      <div id="altBar"></div><div id="altLab"><span>0 ft</span><span>20,000</span><span>40,000 ft</span></div>
+      <small>Green is lowest, then turquoise, blue and violet, with red at 40,000 ft. Applies to the plane's path on the map.</small></div>
+    <div class="row"><button id="setReset">Reset to defaults</button></div>
+  </div>
 </div>
 <main id="planeMain">
   <div class="row" style="justify-content:space-between">
@@ -96,6 +121,7 @@
       <select id="acSel" class="acsel" aria-label="Aircraft type"></select>
       <button id="pause">Pause</button>
       <select id="rate" aria-label="Sim speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="12">12×</option><option value="60">60× cruise</option></select>
+      <button class="openSet">⚙ Settings</button>
       <button class="toMenu">☰ Menu</button>
       <button id="sound">Sound off</button>
     </div>
@@ -223,6 +249,7 @@
       <select id="shType" aria-label="Ship type"></select>
       <button id="shPause">Pause</button>
       <select id="shRate" aria-label="Sim speed"><option value="1">1×</option><option value="4">4×</option><option value="12">12×</option><option value="100">100×</option><option value="1000">1000×</option><option value="5000">5000×</option></select>
+      <button class="openSet">⚙ Settings</button>
       <button class="toMenu">☰ Menu</button>
     </div>
   </div>
@@ -321,6 +348,243 @@ const COAST_SRC = [
 "-180,-78 -135,-74 -100,-73 -75,-72 -58,-64 -62,-72 -30,-78 0,-70 40,-69 80,-67 120,-66 160,-70 180,-78"
 ];
 const ROUGH = COAST_SRC.map(s => s.split(' ').map(p => p.split(',').map(Number)));
+/* ===== SETTINGS (saved in the browser when it lets us) ===== */
+const CFG = {earth:false, tex:true, plane:'#ffd400', ship:'#ffd400', alt:false, cities:true, border:true};
+try{ Object.assign(CFG, JSON.parse(localStorage.getItem('apsim.cfg')||'{}')); }catch(e){}
+let EARTH_VER = 0;
+function saveCfg(){ EARTH_VER++; try{ localStorage.setItem('apsim.cfg', JSON.stringify(CFG)); }catch(e){} }
+// altitude colours: green (ground) > turquoise > blue > violet > red (40,000 ft)
+const ALT_MAX = 40000, ALT_STOPS = [[0,[46,230,107]],[.25,[31,224,200]],[.5,[58,123,255]],[.75,[193,60,255]],[1,[255,42,42]]];
+function altCol(alt){
+  const t = Math.max(0, Math.min(1, alt/ALT_MAX));
+  for(let i=1;i<ALT_STOPS.length;i++) if(t<=ALT_STOPS[i][0]){
+    const [t0,a] = ALT_STOPS[i-1], [t1,b] = ALT_STOPS[i], u = (t-t0)/(t1-t0);
+    return `rgb(${Math.round(a[0]+(b[0]-a[0])*u)},${Math.round(a[1]+(b[1]-a[1])*u)},${Math.round(a[2]+(b[2]-a[2])*u)})`;
+  }
+  return 'rgb(255,42,42)';
+}
+
+/* ===== EARTH MODE: colour, biomes and texture lines, drawn into a cached layer ===== */
+// land rings kept whole (as chunks, in order) so they can be filled
+let FILLRINGS = [];
+function setFill(rings, poleLast){
+  FILLRINGS = rings.map((r,ri) => { const out = [];
+    const pts = poleLast && ri===rings.length-1 ? r.concat([[180,-90],[-180,-90]]) : r;
+    for(let i=0;i<pts.length-1;i+=64){
+      const p = pts.slice(i,i+65), lo = p.map(q => q[0]), la = p.map(q => q[1]);
+      out.push({p, x0:Math.min(...lo), x1:Math.max(...lo), y0:Math.min(...la), y1:Math.max(...la)});
+    }
+    return out; });
+  EARTH_VER++;
+}
+// biome blobs: [lat, lon, half-height deg, half-width deg, colour, rotation deg]
+const BIOME = [
+  // dry grass and steppe
+  [12,5,4,22,'#a9a04e'],[-5,35,8,6,'#a9a04e'],[-15,-48,8,7,'#a6a24e'],[-15,133,4,13,'#a9a04e'],[48,65,5,16,'#b7b06c'],[42,-100,8,8,'#b0ad62'],[-35,-62,6,7,'#9fae60'],[-20,22,5,10,'#a9a04e'],
+  // deserts
+  [23,12,8,16,'#dbbf7e'],[24,-5,6,12,'#d6b672'],[27,28,5,9,'#dbbf7e'],[24,45,9,12,'#dcc07a'],[21,52,4,6,'#dcc07a'],[30,65,6,9,'#cfb27a'],[42,102,6,17,'#cdb98a'],[27,72,4,5,'#d8bb78'],
+  [-25,134,9,14,'#d09a62'],[-23,19,7,8,'#d6b574'],[32,-110,6,8,'#cfae78'],[-27,-69,6,2.5,'#c9ad7c'],[-45,-69,6,4,'#b7ab80'],
+  // forest and rainforest
+  [58,-105,7,28,'#33573a'],[60,90,6,55,'#38603f'],[58,30,6,16,'#3f6a43'],[44,-78,5,10,'#4f7e46'],[48,125,5,10,'#4c7a45'],[35,110,5,9,'#5b8548'],[62,-140,4,10,'#33573a'],
+  [-4,-62,9,13,'#1f6b34'],[0,22,6,10,'#1f6b34'],[1,112,6,13,'#1d6a36'],[-2,138,4,9,'#1f6b34'],[15,102,6,6,'#2c7a3a'],[21,85,4,6,'#3c7d3c'],[-37,146,3,4,'#3f7a42'],[30,-88,3,6,'#4a7e44'],[-29,-52,4,3,'#3f7a42'],
+  // tundra
+  [70,-100,4,30,'#a4b09a'],[71,100,4,55,'#a4b09a'],[68,28,2,10,'#a7b29c'],
+  // mountains and plateaus
+  [45,-112,15,5,'#85705a',-20],[38,-80,7,2.5,'#6d7a55',-40],[-18,-68,16,3.4,'#8a735c',-12],[-40,-71,14,2,'#8a735c',-5],[33,88,5,14,'#97806a'],[30,84,3,13,'#a0897a'],[46.5,10,2,5,'#8d8378'],[60,60,10,2,'#6c7a58'],[63,13,7,3,'#74806a',-30],[9,39,4,4,'#86745c'],
+  [32,-5,3,7,'#8a7a62'],[-30,150,12,2,'#7a8355',-20],[42.5,44,1.5,5,'#8d8378'],[37,67,3,12,'#92806a'],[39,34,2.5,6,'#9a8a66'],[-8,-75,4,2,'#6d7a55'],[62,-150,3,8,'#85705a'],[-26,29,3,4,'#8a7a62'],
+  // ice
+  [73,-40,12,17,'#f2f7fa'],[65,-18,1.4,3.5,'#e9f1f5'],[79,16,2.5,6,'#e9f1f5'],[75,-95,5,14,'#e4edf1'],[-44,170,3,2.5,'#e6eef2']
+];
+const MOUNTAINS = [[45,-112,15,5,-20],[-18,-68,16,3.4,-12],[-40,-71,14,2,-5],[33,88,5,14,0],[46.5,10,2,5,0],[60,60,10,2,0],[63,13,7,3,-30],[9,39,4,4,0],[38,-80,7,2.5,-40],[32,-5,3,7,0],[42.5,44,1.5,5,0],[37,67,3,12,0],[-30,150,12,2,-20],[62,-150,3,8,0]];
+const LAT_COL = [[90,'#eef4f7'],[78,'#e3ecef'],[70,'#aeb9a6'],[60,'#45683f'],[48,'#5b8847'],[36,'#7f9a4f'],[24,'#98a057'],[12,'#5f9a3f'],[0,'#2f7d3a'],[-12,'#5d9440'],[-24,'#8c9a52'],[-36,'#5f8d4a'],[-50,'#6f8a62'],[-60,'#d4dedf'],[-72,'#f2f7f9'],[-90,'#ffffff']];
+const NICE = [.005,.01,.02,.05,.1,.2,.25,.5,1,2,5,10,15,30];
+const niceStep = deg => NICE.find(s => s>=deg) || 30;
+const hash = (a,b) => { let h = Math.imul(a|0,374761393) ^ Math.imul(b|0,668265263); h = Math.imul(h^(h>>>13),1274126177); return ((h^(h>>>16))>>>0)/4294967296; };
+
+/* ===== CITIES and COUNTRY BORDERS ===== */
+const CITIES = `Tokyo|35.68|139.69|1;Delhi|28.61|77.21|1;Shanghai|31.23|121.47|1;Sao Paulo|-23.55|-46.63|1;Mexico City|19.43|-99.13|1;Cairo|30.04|31.24|1;Mumbai|19.08|72.88|1;Beijing|39.90|116.40|1;Dhaka|23.81|90.41|1;Osaka|34.69|135.50|1;New York|40.71|-74.01|1;Karachi|24.86|67.01|1;Buenos Aires|-34.60|-58.38|1;Istanbul|41.01|28.98|1;Lagos|6.52|3.38|1;Kinshasa|-4.44|15.27|1;Manila|14.60|120.98|1;Rio de Janeiro|-22.91|-43.17|1;Los Angeles|34.05|-118.24|1;Moscow|55.76|37.62|1;Paris|48.86|2.35|1;London|51.51|-0.13|1;Jakarta|-6.21|106.85|1;Lima|-12.05|-77.04|1;Bangkok|13.76|100.50|1;Seoul|37.57|126.98|1;Chicago|41.88|-87.63|1;Tehran|35.69|51.39|1;Kolkata|22.57|88.36|1;Guangzhou|23.13|113.26|1;Shenzhen|22.54|114.06|1;Bogota|4.71|-74.07|1;Johannesburg|-26.20|28.05|1;Sydney|-33.87|151.21|1;Singapore|1.35|103.82|1;Madrid|40.42|-3.70|1;Toronto|43.65|-79.38|1;Hong Kong|22.32|114.17|1;Baghdad|33.31|44.37|2;Riyadh|24.71|46.68|2;Santiago|-33.45|-70.67|2;Chennai|13.08|80.27|2;Bangalore|12.97|77.59|2;Hyderabad|17.39|78.49|2;Ho Chi Minh City|10.82|106.63|2;Kuala Lumpur|3.14|101.69|2;Berlin|52.52|13.41|2;Rome|41.90|12.50|2;Cape Town|-33.92|18.42|2;Melbourne|-37.81|144.96|2;Nairobi|-1.29|36.82|2;Addis Ababa|9.03|38.74|2;Dar es Salaam|-6.79|39.21|2;Luanda|-8.84|13.23|2;Khartoum|15.50|32.56|2;Algiers|36.75|3.06|2;Casablanca|33.57|-7.59|2;Accra|5.60|-0.19|2;Abidjan|5.36|-4.01|2;Houston|29.76|-95.37|2;Dallas|32.78|-96.80|2;Miami|25.76|-80.19|2;Atlanta|33.75|-84.39|2;Washington|38.91|-77.04|2;Philadelphia|39.95|-75.17|2;Boston|42.36|-71.06|2;San Francisco|37.77|-122.42|2;Seattle|47.61|-122.33|2;Montreal|45.50|-73.57|2;Vancouver|49.28|-123.12|2;Havana|23.11|-82.37|2;Caracas|10.48|-66.90|2;Quito|-0.18|-78.47|2;Brasilia|-15.79|-47.88|2;Belo Horizonte|-19.92|-43.94|2;Montevideo|-34.90|-56.16|2;Kyiv|50.45|30.52|2;Warsaw|52.23|21.01|2;Vienna|48.21|16.37|2;Barcelona|41.39|2.17|2;Milan|45.46|9.19|2;Athens|37.98|23.73|2;St Petersburg|59.93|30.34|2;Novosibirsk|55.03|82.92|2;Tashkent|41.30|69.24|2;Kabul|34.53|69.17|2;Lahore|31.55|74.34|2;Colombo|6.93|79.86|2;Yangon|16.87|96.20|2;Hanoi|21.03|105.85|2;Taipei|25.03|121.57|2;Wuhan|30.59|114.31|2;Chengdu|30.57|104.07|2;Chongqing|29.56|106.55|2;Tianjin|39.34|117.36|2;Xi'an|34.34|108.94|2;Nagoya|35.18|136.91|2;Perth|-31.95|115.86|2;Brisbane|-27.47|153.03|2;Auckland|-36.85|174.76|2;Abu Dhabi|24.45|54.38|2;Dubai|25.20|55.27|2;Doha|25.29|51.53|2;Jeddah|21.54|39.17|2;Tel Aviv|32.09|34.78|2;Amman|31.95|35.93|2;Damascus|33.51|36.28|2;Ankara|39.93|32.86|2;Lisbon|38.72|-9.14|2;Amsterdam|52.37|4.90|2;Brussels|50.85|4.35|2;Munich|48.14|11.58|2;Frankfurt|50.11|8.68|2;Hamburg|53.55|9.99|2;Stockholm|59.33|18.07|2;Oslo|59.91|10.75|2;Copenhagen|55.68|12.57|2;Helsinki|60.17|24.94|2;Dublin|53.35|-6.26|2;Edinburgh|55.95|-3.19|2;Manchester|53.48|-2.24|2;Birmingham|52.49|-1.89|2;Glasgow|55.86|-4.25|2;Reykjavik|64.15|-21.94|2;Anchorage|61.22|-149.90|2;Honolulu|21.31|-157.86|2;Guadalajara|20.66|-103.35|2;Monterrey|25.67|-100.31|2;Panama City|8.98|-79.52|2;San Juan|18.47|-66.11|2;Kingston|17.97|-76.79|2;La Paz|-16.50|-68.15|2;Lusaka|-15.39|28.32|3;Harare|-17.83|31.05|3;Maputo|-25.97|32.57|3;Antananarivo|-18.88|47.51|3;Durban|-29.86|31.02|3;Pretoria|-25.75|28.19|3;Windhoek|-22.56|17.08|3;Dakar|14.72|-17.47|3;Tunis|36.81|10.18|3;Tripoli|32.89|13.19|3;Alexandria|31.20|29.92|3;Kampala|0.35|32.58|3;Kigali|-1.95|30.06|3;Mogadishu|2.05|45.32|3;Djibouti|11.59|43.15|4;Muscat|23.59|58.41|3;Kuwait City|29.38|47.99|3;Manama|26.23|50.59|4;Baku|40.41|49.87|3;Tbilisi|41.72|44.79|3;Yerevan|40.18|44.51|4;Almaty|43.24|76.89|3;Astana|51.17|71.43|3;Ulaanbaatar|47.89|106.91|3;Vladivostok|43.12|131.89|3;Yekaterinburg|56.84|60.60|3;Omsk|54.99|73.37|4;Krasnoyarsk|56.01|92.85|3;Irkutsk|52.29|104.28|3;Yakutsk|62.03|129.73|4;Magadan|59.56|150.80|4;Petropavlovsk|53.04|158.65|4;Murmansk|68.97|33.08|4;Kathmandu|27.72|85.32|3;Thimphu|27.47|89.64|4;Male|4.18|73.51|4;Phnom Penh|11.56|104.93|3;Vientiane|17.97|102.60|4;Chiang Mai|18.79|98.99|4;Busan|35.18|129.08|3;Pyongyang|39.04|125.76|3;Sapporo|43.06|141.35|3;Fukuoka|33.59|130.40|3;Naha|26.21|127.68|4;Surabaya|-7.25|112.75|3;Denpasar|-8.65|115.22|4;Davao|7.07|125.61|4;Port Moresby|-9.44|147.18|4;Darwin|-12.46|130.84|3;Adelaide|-34.93|138.60|3;Canberra|-35.28|149.13|3;Hobart|-42.88|147.33|4;Wellington|-41.29|174.78|3;Christchurch|-43.53|172.64|4;Suva|-18.14|178.44|4;Papeete|-17.54|-149.57|4;Noumea|-22.28|166.46|4;Hagatna|13.47|144.75|4;Edmonton|53.55|-113.49|3;Calgary|51.05|-114.07|3;Winnipeg|49.90|-97.14|3;Ottawa|45.42|-75.70|3;Quebec City|46.81|-71.21|3;Halifax|44.65|-63.57|3;St Johns|47.56|-52.71|4;Fairbanks|64.84|-147.72|4;Whitehorse|60.72|-135.06|4;Yellowknife|62.45|-114.37|4;Nuuk|64.18|-51.72|4;Denver|39.74|-104.99|3;Phoenix|33.45|-112.07|3;Las Vegas|36.17|-115.14|3;San Diego|32.72|-117.16|3;Salt Lake City|40.76|-111.89|3;Portland|45.52|-122.68|3;Minneapolis|44.98|-93.27|3;Detroit|42.33|-83.05|3;St Louis|38.63|-90.20|3;Kansas City|39.10|-94.58|3;New Orleans|29.95|-90.07|3;Orlando|28.54|-81.38|3;Charlotte|35.23|-80.84|3;Nashville|36.16|-86.78|3;Cleveland|41.50|-81.69|4;Pittsburgh|40.44|-80.00|4;Baltimore|39.29|-76.61|4;Tampa|27.95|-82.46|4;Oklahoma City|35.47|-97.52|4;Omaha|41.26|-95.93|4;Albuquerque|35.08|-106.65|4;Boise|43.62|-116.20|4;Billings|45.78|-108.50|4;Austin|30.27|-97.74|3;San Antonio|29.42|-98.49|3;Tijuana|32.51|-117.04|3;Merida|20.97|-89.62|4;Guatemala City|14.63|-90.51|3;San Jose Costa Rica|9.93|-84.08|4;Managua|12.13|-86.25|4;Santo Domingo|18.49|-69.93|3;Port-au-Prince|18.59|-72.31|4;Nassau|25.05|-77.35|4;Medellin|6.24|-75.58|3;Cali|3.45|-76.53|4;Guayaquil|-2.17|-79.92|3;Arequipa|-16.41|-71.54|4;Cusco|-13.53|-71.97|4;Santa Cruz|-17.78|-63.18|4;Asuncion|-25.26|-57.58|3;Cordoba|-31.42|-64.18|3;Rosario|-32.95|-60.65|4;Mendoza|-32.89|-68.84|4;Punta Arenas|-53.16|-70.91|4;Ushuaia|-54.80|-68.30|4;Salvador|-12.97|-38.50|3;Recife|-8.05|-34.88|3;Fortaleza|-3.73|-38.52|3;Manaus|-3.12|-60.02|3;Belem|-1.46|-48.50|3;Porto Alegre|-30.03|-51.23|3;Curitiba|-25.43|-49.27|3;Goiania|-16.69|-49.26|4;Paramaribo|5.85|-55.20|4;Georgetown|6.80|-58.16|4;Cayenne|4.92|-52.33|4;Lyon|45.76|4.84|3;Marseille|43.30|5.37|3;Toulouse|43.60|1.44|4;Nice|43.70|7.27|4;Bordeaux|44.84|-0.58|4;Nantes|47.22|-1.55|4;Lille|50.63|3.06|4;Cologne|50.94|6.96|3;Stuttgart|48.78|9.18|4;Dresden|51.05|13.74|4;Zurich|47.38|8.54|3;Geneva|46.20|6.14|4;Prague|50.08|14.44|3;Budapest|47.50|19.04|3;Bucharest|44.43|26.10|3;Sofia|42.70|23.32|3;Belgrade|44.79|20.45|3;Zagreb|45.81|15.98|4;Naples|40.85|14.27|3;Turin|45.07|7.69|4;Venice|45.44|12.32|4;Palermo|38.12|13.36|4;Valencia|39.47|-0.38|3;Seville|37.39|-5.98|4;Porto|41.15|-8.61|4;Malaga|36.72|-4.42|4;Bilbao|43.26|-2.93|4;Minsk|53.90|27.57|3;Riga|56.95|24.11|4;Vilnius|54.69|25.28|4;Tallinn|59.44|24.75|4;Kharkiv|49.99|36.23|4;Odesa|46.48|30.73|4;Rostov|47.24|39.71|4;Volgograd|48.71|44.51|4;Kazan|55.79|49.12|3;Samara|53.20|50.15|4;Nizhny Novgorod|56.33|44.00|4;Gothenburg|57.71|11.97|4;Bergen|60.39|5.32|4;Trondheim|63.43|10.40|4;Tromso|69.65|18.96|4;Cork|51.90|-8.47|4;Belfast|54.60|-5.93|4;Cardiff|51.48|-3.18|4;Bristol|51.45|-2.59|4;Leeds|53.80|-1.55|4;Liverpool|53.41|-2.98|4;Newcastle|54.98|-1.62|4;Aberdeen|57.15|-2.09|4;Benghazi|32.12|20.07|4;Abuja|9.07|7.40|3;Kano|12.00|8.52|4;Douala|4.05|9.77|4;Libreville|0.42|9.47|4;Brazzaville|-4.27|15.28|4;Lubumbashi|-11.66|27.48|4;Mombasa|-4.04|39.67|4;Bamako|12.64|-8.00|4;Conakry|9.64|-13.58|4;Monrovia|6.30|-10.80|4;Marrakesh|31.63|-8.01|4;Oran|35.70|-0.63|4;Luxor|25.69|32.64|4;Port Said|31.27|32.30|4;Mecca|21.39|39.86|3;Medina|24.47|39.61|4;Basra|30.51|47.78|4;Mosul|36.34|43.13|4;Isfahan|32.65|51.67|4;Mashhad|36.30|59.61|3;Shiraz|29.59|52.58|4;Peshawar|34.01|71.58|4;Jaipur|26.91|75.79|3;Ahmedabad|23.02|72.57|3;Pune|18.52|73.86|4;Surat|21.17|72.83|4;Lucknow|26.85|80.95|3;Kanpur|26.45|80.33|4;Patna|25.59|85.14|4;Nagpur|21.15|79.09|4;Kochi|9.93|76.27|4;Chittagong|22.36|91.78|4;Mandalay|21.98|96.08|4;Harbin|45.80|126.53|3;Shenyang|41.80|123.43|3;Dalian|38.91|121.61|4;Qingdao|36.07|120.38|3;Nanjing|32.06|118.80|3;Hangzhou|30.27|120.16|3;Xiamen|24.48|118.09|4;Kunming|25.04|102.72|3;Urumqi|43.83|87.62|3;Lanzhou|36.06|103.83|4;Lhasa|29.65|91.12|4;Macau|22.20|113.55|4;Yokohama|35.44|139.64|3;Kyoto|35.01|135.77|4;Hiroshima|34.39|132.46|4;Sendai|38.27|140.87|4;Kaohsiung|22.63|120.30|4;Cebu|10.32|123.89|4;Medan|3.59|98.67|4;Bandung|-6.92|107.61|4;Makassar|-5.15|119.43|4;Phuket|7.88|98.39|4;Penang|5.41|100.33|4;Da Nang|16.05|108.22|4;Townsville|-19.26|146.82|4;Cairns|-16.92|145.77|4;Alice Springs|-23.70|133.88|4;Newcastle (AU)|-32.93|151.78|4;Gold Coast|-28.02|153.40|4`.split(';').map(t => { const [n,la,lo,r] = t.split('|'); return {n, lat:+la, lon:+lo, r:+r}; });
+const CITY_K = [0, .04, .12, .35, .9];            // smallest map scale (px per nm) at which each city size shows
+function drawCities(c, P, k){
+  c.save(); c.font = '600 10px system-ui,sans-serif'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  const boxes = [];
+  for(const t of CITIES){
+    if(k<CITY_K[t.r]) continue;
+    const m = P(t.lat,t.lon); if(m[0]<4||m[0]>596||m[1]<10||m[1]>592) continue;
+    const w = c.measureText(t.n).width, bx = [m[0]+5, m[1]-6, w, 12];
+    if(boxes.some(b => bx[0]<b[0]+b[2]+2 && b[0]<bx[0]+bx[2]+2 && bx[1]<b[1]+b[3] && b[1]<bx[1]+bx[3])) continue;
+    boxes.push(bx);
+    c.fillStyle = '#ffe9a8'; c.beginPath(); c.arc(m[0],m[1],t.r<3?2.6:2,0,7); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.75)'; c.lineWidth = 3; c.strokeText(t.n,bx[0],m[1]);
+    c.fillStyle = t.r<3 ? '#fff4cf' : '#e6dcc0'; c.fillText(t.n,bx[0],m[1]);
+  }
+  c.restore();
+}
+// borders: arcs shared by two countries, from the same world-atlas package as the coast
+const BORD = {arcs:null, state:0};
+function needBorders(){
+  if(!CFG.border || BORD.state) return; BORD.state = 1;
+  fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json').then(r => r.json())
+    .then(T => { BORD.arcs = decodeBorders(T); BORD.state = 2; EARTH_VER++; }).catch(() => { BORD.state = 3; });
+}
+function decodeBorders(T){
+  const [sx,sy] = T.transform.scale, [tx,ty] = T.transform.translate;
+  const use = new Map(), flat = (a, f) => Array.isArray(a) ? a.forEach(x => flat(x,f)) : f(a);
+  const geoms = []; const walk = g => g.type==='GeometryCollection' ? g.geometries.forEach(walk) : geoms.push(g);
+  walk(T.objects.countries);
+  geoms.forEach((g,gi) => { const seen = new Set(); flat(g.arcs, i => seen.add(i<0 ? ~i : i)); seen.forEach(i => use.set(i,(use.get(i)||0)+1)); });
+  const out = [];
+  for(const [i,n] of use){ if(n<2) continue;
+    let x = 0, y = 0; const p = T.arcs[i].map(d => { x += d[0]; y += d[1]; return [x*sx+tx, y*sy+ty]; });
+    const lo = p.map(q => q[0]), la = p.map(q => q[1]);
+    out.push({p, x0:Math.min(...lo), x1:Math.max(...lo), y0:Math.min(...la), y1:Math.max(...la)});
+  }
+  return out;
+}
+function strokeBorders(c, P, lim, ww){
+  if(!CFG.border || !BORD.arcs) return;
+  c.beginPath();
+  for(const A of BORD.arcs){
+    const q = [P(A.y0,A.x0), P(A.y0,A.x1), P(A.y1,A.x0), P(A.y1,A.x1)];
+    if(q.every(v => v[0]<-20) || q.every(v => v[0]>lim+20) || q.every(v => v[1]<-20) || q.every(v => v[1]>lim+20)) continue;
+    const size = Math.max(Math.abs(q[3][0]-q[0][0]), Math.abs(q[3][1]-q[0][1])), n = A.p.length;
+    const skip = Math.max(1, Math.min(16, Math.floor(n*2/Math.max(size,1))));
+    let px = null;
+    for(let i=0;;i=Math.min(i+skip,n-1)){
+      const m = P(A.p[i][1],A.p[i][0]);
+      if(px===null || Math.abs(m[0]-px)>ww/2) c.moveTo(m[0],m[1]); else c.lineTo(m[0],m[1]);
+      px = m[0]; if(i===n-1) break;
+    }
+  }
+  c.stroke();
+}
+const EARTH = {};
+
+function buildLand(P, W, ww){
+  // x is unwrapped as it goes, so a ring that crosses the map's seam stays in one piece; copies are drawn one world to the left and right
+  const path = new Path2D(), lim = [-20, W+20], offs = ww<9000 ? [-ww,0,ww] : [0];
+  const out = (x,y) => [Math.max(-4000,Math.min(W+4000,x)), Math.max(-4000,Math.min(W+4000,y))];
+  for(const off of offs) for(const ring of FILLRINGS){
+    let started = false, px = 0, sx = 0, sy = 0, lastY = 0;
+    const put = (p, emit) => {
+      const m = P(p[1],p[0]); let x = m[0];
+      if(started){ while(x-px>ww/2) x -= ww; while(px-x>ww/2) x += ww; } else { sx = x; sy = m[1]; }
+      px = x; lastY = m[1];
+      const o = out(x+off, m[1]);
+      started ? path.lineTo(o[0],o[1]) : path.moveTo(o[0],o[1]); started = true;
+    };
+    for(const C of ring){
+      const n = C.p.length, wide = (C.x1-C.x0)*ww/360 > ww/3;
+      const q = [P(C.y0,C.x0), P(C.y0,C.x1), P(C.y1,C.x0), P(C.y1,C.x1)];
+      // cull on the copy's own position; a chunk straddling the seam is never culled
+      const sh = started ? (() => { let x = q[0][0]; while(x-px>ww/2) x -= ww; while(px-x>ww/2) x += ww; return x-q[0][0]; })() : 0;
+      const L = v => v[0]+sh+off;
+      const off_ = !wide && (q.every(v => L(v)<lim[0]) || q.every(v => L(v)>lim[1]) || q.every(v => v[1]<lim[0]) || q.every(v => v[1]>lim[1]));
+      if(off_){ put(C.p[0]); put(C.p[n-1]); continue; }
+      const size = Math.max(Math.abs(q[3][0]-q[0][0]), Math.abs(q[3][1]-q[0][1]));
+      const skip = !DETAILED ? 1 : Math.max(1, Math.min(32, Math.floor(n*2/Math.max(size,1))));
+      for(let i=0;;i=Math.min(i+skip,n-1)){ put(C.p[i]); if(i===n-1) break; }
+    }
+    if(started){
+      if(Math.abs(px-sx)>ww/2){          // ring runs round a pole: close it along the pole
+        const yp = P(ring[0].p[0][1]<0 ? -90 : 90, 0)[1], a = out(px+off,yp), b2 = out(sx+off,yp);
+        path.lineTo(a[0],a[1]); path.lineTo(b2[0],b2[1]);
+      }
+      path.closePath();
+    }
+  }
+  return path;
+}
+
+function renderEarth(g, P, W, ref){
+  const px = (lat,lon) => P(lat,lon);
+  const x0 = P(ref.lat,ref.lon), dx = P(ref.lat,ref.lon+1)[0]-x0[0], dy = P(ref.lat+1,ref.lon)[1]-x0[1];   // px per degree (dy is negative)
+  const ppdX = Math.abs(dx), ppdY = Math.abs(dy);
+  const lonAt = x => ref.lon + (x-x0[0])/dx, latAt = y => ref.lat + (y-x0[1])/dy;
+  const latA = latAt(-20), latB = latAt(W+20), latMin = Math.max(-90,Math.min(latA,latB)), latMax = Math.min(90,Math.max(latA,latB));
+  const lonL = lonAt(-20), lonR = lonAt(W+20);
+  // ocean
+  const og = g.createLinearGradient(0,0,0,W); og.addColorStop(0,'#0d3a63'); og.addColorStop(1,'#08284a');
+  g.fillStyle = og; g.fillRect(0,0,W,W);
+  const waves = (step, amp, f1, f2, col, lw, phase) => {
+    g.strokeStyle = col; g.lineWidth = lw; g.beginPath();
+    const lonStep = Math.max(.002, 10/ppdX);
+    for(let lat=Math.floor(latMin/step)*step; lat<=latMax+step; lat+=step){
+      let first = true;
+      for(let lon=lonL; lon<=lonR+lonStep; lon+=lonStep){
+        const w = amp*Math.sin(lon*f1+lat*f2+phase), m = P(lat+w,lon);
+        first ? g.moveTo(m[0],m[1]) : g.lineTo(m[0],m[1]); first = false;
+      }
+    }
+    g.stroke();
+  };
+  const stepFor = (minPx) => niceStep(minPx/ppdY);
+  if(CFG.tex){ const s = stepFor(20); waves(s, s*.22, 6/Math.max(s,.05)*.2, 3/Math.max(s,.05)*.2, 'rgba(140,200,240,.07)', 1, 0); }
+  // land
+  const land = buildLand(P, W, 360*ppdX);
+  g.save(); g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(90,180,220,.16)'; g.lineWidth = 9; g.stroke(land);
+  g.strokeStyle = 'rgba(120,205,235,.22)'; g.lineWidth = 4; g.stroke(land);
+  g.restore();
+  const yT = P(90,ref.lon)[1], yB = P(-90,ref.lon)[1];
+  const lg = g.createLinearGradient(0,yT,0,yB);
+  if(Math.abs(yB-yT)>1) for(const [lat,col] of LAT_COL) lg.addColorStop((90-lat)/180, col);
+  g.fillStyle = lg; g.fill(land,'evenodd');
+  g.save(); g.clip(land,'evenodd');
+  for(const [lat,lon,hh,hw,col,rot] of BIOME){
+    const m = P(lat,lon), rx = hw*ppdX, ry = hh*ppdY, R = Math.max(rx,ry);
+    if(m[0]+R<0 || m[0]-R>W || m[1]+R<0 || m[1]-R>W) continue;
+    g.save(); g.translate(m[0],m[1]); g.rotate((rot||0)*Math.PI/180); g.scale(rx,ry);
+    const rg = g.createRadialGradient(0,0,0,0,0,1);
+    rg.addColorStop(0,col+'ee'); rg.addColorStop(.55,col+'a0'); rg.addColorStop(1,col+'00');
+    g.fillStyle = rg; g.fillRect(-1,-1,2,2); g.restore();
+  }
+  if(CFG.tex){
+    // contour-like wavy lines across all land
+    const s = stepFor(11);
+    waves(s, s*.35, .9/Math.max(s,.02), .6/Math.max(s,.02), 'rgba(10,30,10,.10)', 1, 1.3);
+    waves(s*2, s*.5, 1.7/Math.max(s,.02), 1.1/Math.max(s,.02), 'rgba(255,255,230,.08)', 1, 4);
+    // ridge marks on mountain ranges
+    g.lineWidth = 1.2; g.lineCap = 'round';
+    for(const [lat,lon,hh,hw,rot] of MOUNTAINS){
+      const m = P(lat,lon), R = Math.max(hh*ppdY, hw*ppdX)*1.3;
+      if(m[0]+R<0 || m[0]-R>W || m[1]+R<0 || m[1]-R>W) continue;
+      let st = niceStep(15/Math.min(ppdX,ppdY));
+      while((2*Math.max(hh,hw)/st)**2 > 2500) st *= 2;
+      const cr = Math.cos(rot*Math.PI/180), sr = Math.sin(rot*Math.PI/180), ext = Math.max(hh,hw)*1.1;
+      for(let a=-ext; a<=ext; a+=st) for(let b=-ext; b<=ext; b+=st){
+        const ia = Math.round(a/st), ib = Math.round(b/st), j1 = hash(ia+lat*7,ib+lon*3), j2 = hash(ib+lon*5,ia+lat*11);
+        const ea = a+(j1-.5)*st*.7, eb = b+(j2-.5)*st*.7;
+        const u = ea*cr+eb*sr, v = -ea*sr+eb*cr;
+        if((u/hh)**2+(v/hw)**2 > 1) continue;
+        const q = P(lat+ea, lon+eb);
+        if(q[0]<-8||q[0]>W+8||q[1]<-8||q[1]>W+8) continue;
+        const sz = 3+j1*3;
+        g.strokeStyle = 'rgba(40,28,20,.5)'; g.beginPath(); g.moveTo(q[0]-sz,q[1]+sz*.6); g.lineTo(q[0],q[1]-sz); g.lineTo(q[0]+sz,q[1]+sz*.6); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(q[0]-sz*.3,q[1]-sz*.35); g.lineTo(q[0],q[1]-sz); g.lineTo(q[0]+sz*.4,q[1]-sz*.2); g.stroke();
+      }
+    }
+  }
+  g.restore();
+  g.strokeStyle = 'rgba(18,45,30,.85)'; g.lineWidth = 1.1; g.lineJoin = 'round'; g.stroke(land);
+  g.strokeStyle = 'rgba(250,235,200,.55)'; g.lineWidth = .9; g.setLineDash([4,3]); strokeBorders(g, P, W, 360*ppdX); g.setLineDash([]);
+}
+
+// P maps lat,lon to the 600x600 canvas. The layer is re-rendered only when the view has moved far enough or changed scale.
+function drawEarth(c, P, key, ref){
+  const M = 90, W = 600+2*M;
+  let E = EARTH[key]; if(!E) E = EARTH[key] = {cv:document.createElement('canvas')};
+  const o = P(ref.lat,ref.lon), sx = P(ref.lat,ref.lon+1)[0]-o[0], sy = P(ref.lat+1,ref.lon)[1]-o[1];
+  const fresh = E.ver===EARTH_VER && E.ref && Math.abs(E.sx-sx)<1e-6*Math.abs(sx)+1e-9 && Math.abs(E.sy-sy)<1e-6*Math.abs(sy)+1e-9;
+  let ddx = 0, ddy = 0;
+  if(fresh){ const q = P(E.ref.lat,E.ref.lon); ddx = q[0]-E.px; ddy = q[1]-E.py; }
+  if(!fresh || Math.abs(ddx)>M-30 || Math.abs(ddy)>M-30){
+    E.cv.width = E.cv.height = W;
+    E.ref = {lat:ref.lat, lon:ref.lon}; E.px = o[0]; E.py = o[1]; E.sx = sx; E.sy = sy; E.ver = EARTH_VER; ddx = ddy = 0;
+    renderEarth(E.cv.getContext('2d'), (la,lo) => { const q = P(la,lo); return [q[0]+M-0, q[1]+M-0]; }, W, E.ref);
+  }
+  c.drawImage(E.cv, ddx-M, ddy-M);
+}
+
 // coastline is stored in short chunks with bounding boxes, so only the nearby ones are searched or drawn
 let CHUNKS = [], LANDCHUNKS = [], DETAILED = false;
 function setCoast(rings, landRings){
@@ -331,6 +595,7 @@ function setCoast(rings, landRings){
     }
     return out; };
   CHUNKS = cut(rings); LANDCHUNKS = landRings ? cut(landRings) : CHUNKS;
+  setFill(rings, rings===ROUGH);
 }
 setCoast(ROUGH, ROUGH.slice(0,-1));          // the last rough ring is only the edge of Antarctica
 function onLand(lat,lon){
@@ -373,7 +638,22 @@ const PORTS = {
  SHA:['Shanghai',31.20,122.30,'ECS'], TYO:['Tokyo',35.30,139.80,'TOKS'], SYD:['Sydney',-33.85,151.30,'TAS'],
  MEL:['Melbourne',-38.40,144.80,'BASS'], AKL:['Auckland',-36.60,174.90,'NZN'], HNL:['Honolulu',21.28,-157.90,'HAW'],
  SFO:['San Francisco',37.80,-122.55,'CAL'], LAX:['Los Angeles',33.72,-118.27,'CALS'], VAN:['Vancouver',49.20,-123.40,'PNW'],
- ZLO:['Manzanillo, Mexico',19.07,-104.32,'MEXW']
+ ZLO:['Manzanillo, Mexico',19.07,-104.32,'MEXW'],
+ LIS:['Lisbon',38.67,-9.40,'STV'], OPO:['Porto (Leixoes)',41.19,-8.72,'FIN'], GIB:['Gibraltar',36.10,-5.35,'GIB'], CAS:['Casablanca',33.65,-7.65,'STV'],
+ VLC:['Valencia',39.44,-0.30,'MEDW'], MRS:['Marseille',43.30,5.30,'MEDW'], GOA:['Genoa',44.38,8.90,'MEDW'], NAP:['Naples',40.80,14.25,'SIC'],
+ ALY:['Alexandria',31.20,29.85,'CRE'], JED:['Jeddah',21.45,39.10,'REDM'], DJI:['Djibouti',11.65,43.25,'BAB'], ADE:['Aden',12.78,45.00,'ADEN'],
+ DOH:['Doha',25.50,51.70,'GULF'], BND:['Bandar Abbas',27.00,56.10,'HORM'], MCT:['Muscat',23.65,58.60,'OMAN'], SLL:['Salalah',16.90,54.10,'GARD'],
+ KHI:['Karachi',24.80,66.95,'ARAB'], MAA:['Chennai',13.10,80.35,'SLK'], CMB:['Colombo',6.95,79.83,'SLK'], PEN:['Penang',5.42,100.33,'MAL'],
+ JKT:['Jakarta',-5.95,106.85,'SINE'], MNL:['Manila',14.55,120.90,'LUZ'], KHH:['Kaohsiung',22.60,120.25,'TWS'], KEL:['Keelung (Taipei)',25.20,121.75,'TWS'],
+ BSN:['Busan',35.05,129.10,'KYU'], OSA:['Osaka',34.55,135.30,'KYU'], SZX:['Shenzhen',22.45,113.90,'SCSN'], SGN:['Ho Chi Minh (Vung Tau)',10.30,107.10,'SCSS'],
+ BKK:['Laem Chabang (Bangkok)',13.05,100.90,'SCSS'], PER:['Fremantle (Perth)',-32.10,115.70,'SWAU'], ADL:['Adelaide',-34.80,138.45,'GAB'],
+ BNE:['Brisbane',-27.35,153.20,'TAS'], WLG:['Wellington',-41.30,174.80,'NZE'], DUR:['Durban',-29.88,31.10,'MOZ'], MBA:['Mombasa',-4.07,39.70,'NMAD'],
+ LOS:['Lagos',6.40,3.40,'EQA'], DKR:['Dakar',14.65,-17.45,'VERD'], HOU:['Houston (Galveston)',29.30,-94.70,'GOM'], NOL:['New Orleans',29.10,-89.25,'GOM'],
+ BOS:['Boston',42.30,-70.80,'NYA'], CHS:['Charleston',32.70,-79.80,'FLS'], HAL:['Halifax',44.55,-63.50,'NFL'], SJU:['San Juan, Puerto Rico',18.50,-66.10,'WIND'],
+ KIN:['Kingston, Jamaica',17.90,-76.80,'CARW'], CTG:['Cartagena, Colombia',10.40,-75.55,'CARS'], CCS:['La Guaira (Caracas)',10.65,-66.95,'CARS'],
+ RIO:['Rio de Janeiro',-23.05,-43.15,'FRIO'], REC:['Recife',-8.05,-34.80,'REC'], SSA:['Salvador',-13.00,-38.50,'REC'], MVD:['Montevideo',-34.95,-56.20,'PLA'],
+ CLL:['Callao (Lima)',-12.05,-77.20,'PANP'], SAN:['San Diego',32.65,-117.25,'CALS'], HAM:['Hamburg',53.95,8.00,'NSEA'], LEH:['Le Havre',49.50,0.05,'CHN'],
+ BRE:['Brest',48.35,-4.55,'USH'], ORK:['Cork',51.80,-8.25,'SWUK'], DUB:['Dublin',53.35,-6.10,'IRS']
 };
 const NODES = {
  CHN:[50.3,-1.0], DOV:[51.0,1.6], NSEA:[52.3,3.2], USH:[49.0,-6.0], IRS:[53.8,-5.1], IRS2:[52.3,-5.7], SWUK:[49.5,-6.8],
@@ -396,7 +676,9 @@ PANP-CAMW CAMW-MEXW MEXW-BAJA BAJA-CALS CALS-CAL CAL-PNW CAL-HAW CALS-HAW HAW-NP
 
 let MODE = 'menu';
 // draw coastlines; P maps lat,lon to canvas pixels
-function drawCoast(c, P){
+function drawCoast(c, P, key, ref){
+  needBorders();
+  if(CFG.earth && key){ drawEarth(c, P, key, ref); return; }
   c.strokeStyle = '#3d7fa6'; c.lineWidth = 1.3; c.beginPath();
   // half the width of the whole world at this zoom: any longer step is the map wrapping round, not coastline
   const half = 180*100*Math.min(...[0,90].map(lo => Math.abs(P(0,lo+.01)[0]-P(0,lo)[0])));
@@ -417,6 +699,7 @@ function drawCoast(c, P){
     }
   }
   c.stroke();
+  if(key && CFG.border && BORD.arcs){ c.strokeStyle = 'rgba(160,170,190,.45)'; c.lineWidth = .8; c.setLineDash([4,3]); strokeBorders(c, P, 600, 360*Math.abs(P(0,1)[0]-P(0,0)[0])); c.setLineDash([]); }
 }
 </script>
 
@@ -555,7 +838,152 @@ const AIRPORTS = [
  {id:'RJTT', name:'Tokyo Haneda', rwy:'34L', lat:35.553, lon:139.781, crs:337, len:1.6},
  {id:'YSSY', name:'Sydney', rwy:'34L', lat:-33.946, lon:151.177, crs:335, len:2.1},
  {id:'YMML', name:'Melbourne', rwy:'34', lat:-37.673, lon:144.843, crs:340, len:2.0},
- {id:'NZAA', name:'Auckland', rwy:'23L', lat:-37.008, lon:174.792, crs:230, len:2.0}
+ {id:'NZAA', name:'Auckland', rwy:'23L', lat:-37.008, lon:174.792, crs:230, len:2.0},
+ {id:'EGBB', name:'Birmingham', rwy:'33', lat:52.4426, lon:-1.7364, crs:328, len:1.6, minor:1},
+ {id:'EGGD', name:'Bristol', rwy:'27', lat:51.3828, lon:-2.7057, crs:269, len:1.0, minor:1},
+ {id:'EGNX', name:'East Midlands', rwy:'27', lat:52.8311, lon:-1.3074, crs:270, len:1.5, minor:1},
+ {id:'EGNM', name:'Leeds Bradford', rwy:'14', lat:53.8729, lon:-1.6706, crs:140, len:1.1, minor:1},
+ {id:'EGPF', name:'Glasgow', rwy:'23', lat:55.8794, lon:-4.4172, crs:230, len:1.4, minor:1},
+ {id:'EGAA', name:'Belfast', rwy:'25', lat:54.6615, lon:-6.1968, crs:250, len:1.4, minor:1},
+ {id:'EGPK', name:'Glasgow Prestwick', rwy:'31', lat:55.5008, lon:-4.5687, crs:310, len:1.6, minor:1},
+ {id:'EGHI', name:'Southampton', rwy:'20', lat:50.9566, lon:-1.3532, crs:200, len:0.8, minor:1},
+ {id:'EIDW', name:'Dublin', rwy:'28R', lat:53.4193, lon:-6.2508, crs:280, len:1.4, minor:1},
+ {id:'EICK', name:'Cork', rwy:'17', lat:51.8503, lon:-8.4937, crs:170, len:1.1, minor:1},
+ {id:'EINN', name:'Shannon', rwy:'24', lat:52.7095, lon:-8.9034, crs:240, len:1.8, minor:1},
+ {id:'EBBR', name:'Brussels', rwy:'25R', lat:50.9061, lon:4.5054, crs:249, len:1.7, minor:1},
+ {id:'EDDM', name:'Munich', rwy:'26R', lat:48.3558, lon:11.8110, crs:263, len:2.0, minor:1},
+ {id:'EDDB', name:'Berlin Brandenburg', rwy:'25R', lat:52.3716, lon:13.5280, crs:252, len:1.9, minor:1},
+ {id:'EDDH', name:'Hamburg', rwy:'23', lat:53.6384, lon:10.0062, crs:233, len:1.6, minor:1},
+ {id:'EDDL', name:'Dusseldorf', rwy:'23L', lat:51.2970, lon:6.7828, crs:233, len:1.5, minor:1},
+ {id:'EDDK', name:'Cologne Bonn', rwy:'14L', lat:50.8764, lon:7.1277, crs:138, len:1.7, minor:1},
+ {id:'EDDS', name:'Stuttgart', rwy:'25', lat:48.6945, lon:9.2410, crs:250, len:1.6, minor:1},
+ {id:'LFPO', name:'Paris Orly', rwy:'24', lat:48.7303, lon:2.3995, crs:242, len:1.8, minor:1},
+ {id:'LFMN', name:'Nice', rwy:'04L', lat:43.6493, lon:7.2041, crs:43, len:1.5, minor:1},
+ {id:'LFML', name:'Marseille', rwy:'13L', lat:43.4484, lon:5.2065, crs:130, len:1.7, minor:1},
+ {id:'LFLL', name:'Lyon', rwy:'35L', lat:45.7100, lon:5.0850, crs:350, len:1.9, minor:1},
+ {id:'LFBO', name:'Toulouse', rwy:'32L', lat:43.6178, lon:1.3771, crs:320, len:1.8, minor:1},
+ {id:'LSZH', name:'Zurich', rwy:'34', lat:47.4540, lon:8.5559, crs:337, len:1.4, minor:1},
+ {id:'LSGG', name:'Geneva', rwy:'23', lat:46.2493, lon:6.1251, crs:225, len:1.9, minor:1},
+ {id:'LOWW', name:'Vienna', rwy:'34', lat:48.0970, lon:16.5770, crs:340, len:1.7, minor:1},
+ {id:'LKPR', name:'Prague', rwy:'24', lat:50.1079, lon:14.2791, crs:240, len:1.7, minor:1},
+ {id:'EPWA', name:'Warsaw', rwy:'29', lat:52.1611, lon:20.9875, crs:290, len:1.6, minor:1},
+ {id:'LHBP', name:'Budapest', rwy:'31L', lat:47.4272, lon:19.2709, crs:313, len:1.7, minor:1},
+ {id:'LROP', name:'Bucharest', rwy:'08L', lat:44.5686, lon:26.0654, crs:80, len:1.7, minor:1},
+ {id:'LBSF', name:'Sofia', rwy:'09', lat:42.6967, lon:23.3933, crs:90, len:1.6, minor:1},
+ {id:'LGAV', name:'Athens', rwy:'03L', lat:37.9234, lon:23.9350, crs:30, len:1.8, minor:1},
+ {id:'LIMC', name:'Milan Malpensa', rwy:'35L', lat:45.6150, lon:8.7270, crs:350, len:1.9, minor:1},
+ {id:'LIPZ', name:'Venice', rwy:'04R', lat:45.4959, lon:12.3384, crs:45, len:1.6, minor:1},
+ {id:'LIRN', name:'Naples', rwy:'24', lat:40.8897, lon:14.2994, crs:240, len:0.9, minor:1},
+ {id:'LEBL', name:'Barcelona', rwy:'25R', lat:41.3028, lon:2.0995, crs:246, len:1.6, minor:1},
+ {id:'LEMG', name:'Malaga', rwy:'13', lat:36.6840, lon:-4.5126, crs:130, len:1.7, minor:1},
+ {id:'LEPA', name:'Palma', rwy:'24L', lat:39.5588, lon:2.7547, crs:240, len:1.7, minor:1},
+ {id:'LPPT', name:'Lisbon', rwy:'20', lat:38.7880, lon:-9.1267, crs:203, len:1.8, minor:1},
+ {id:'LPPR', name:'Porto', rwy:'35', lat:41.2366, lon:-8.6787, crs:350, len:1.4, minor:1},
+ {id:'EKCH', name:'Copenhagen', rwy:'22L', lat:55.6288, lon:12.6745, crs:224, len:1.8, minor:1},
+ {id:'ESSA', name:'Stockholm Arlanda', rwy:'26', lat:59.6544, lon:17.9462, crs:260, len:1.7, minor:1},
+ {id:'ENGM', name:'Oslo', rwy:'19R', lat:60.2121, lon:11.1082, crs:195, len:1.8, minor:1},
+ {id:'EFHK', name:'Helsinki', rwy:'15', lat:60.3295, lon:24.9490, crs:150, len:1.7, minor:1},
+ {id:'ULLI', name:'St Petersburg', rwy:'28R', lat:59.7977, lon:30.2919, crs:280, len:1.8, minor:1},
+ {id:'UKBB', name:'Kyiv Boryspil', rwy:'36L', lat:50.3300, lon:30.8955, crs:358, len:1.8, minor:1},
+ {id:'BGSF', name:'Kangerlussuaq', rwy:'09', lat:67.0122, lon:-50.7436, crs:90, len:1.5, minor:1},
+ {id:'MPTO', name:'Panama Tocumen', rwy:'03R', lat:9.0606, lon:-79.3898, crs:30, len:1.5, minor:1},
+ {id:'SKBO', name:'Bogota', rwy:'13L', lat:4.7118, lon:-74.1591, crs:130, len:1.9, minor:1},
+ {id:'SEQM', name:'Quito', rwy:'36', lat:0.1150, lon:-78.3570, crs:358, len:1.7, minor:1},
+ {id:'SBGL', name:'Rio de Janeiro', rwy:'10', lat:-22.8070, lon:-43.2693, crs:100, len:2.1, minor:1},
+ {id:'SBBR', name:'Brasilia', rwy:'11L', lat:-15.8656, lon:-47.9322, crs:113, len:1.7, minor:1},
+ {id:'SBRF', name:'Recife', rwy:'18', lat:-8.1140, lon:-34.9230, crs:180, len:1.5, minor:1},
+ {id:'SUMU', name:'Montevideo', rwy:'06', lat:-34.8438, lon:-56.0422, crs:60, len:1.3, minor:1},
+ {id:'SLLP', name:'La Paz', rwy:'10', lat:-16.5104, lon:-68.2094, crs:100, len:2.0, minor:1},
+ {id:'MKJP', name:'Kingston', rwy:'12', lat:17.9415, lon:-76.7981, crs:120, len:1.4, minor:1},
+ {id:'TNCM', name:'St Maarten', rwy:'10', lat:18.0420, lon:-63.1149, crs:100, len:0.7, minor:1},
+ {id:'TJSJ', name:'San Juan', rwy:'08', lat:18.4375, lon:-66.0130, crs:80, len:1.3, minor:1},
+ {id:'MYNN', name:'Nassau', rwy:'14', lat:25.0470, lon:-77.4768, crs:130, len:1.5, minor:1},
+ {id:'MUHA', name:'Havana', rwy:'06', lat:22.9829, lon:-82.4209, crs:60, len:1.5, minor:1},
+ {id:'MROC', name:'San Jose CR', rwy:'07', lat:9.9896, lon:-84.2207, crs:70, len:1.5, minor:1},
+ {id:'KDFW', name:'Dallas Fort Worth', rwy:'17R', lat:32.9164, lon:-97.0420, crs:175, len:2.0, minor:1},
+ {id:'KDEN', name:'Denver', rwy:'16R', lat:39.8730, lon:-104.6796, crs:165, len:2.1, minor:1},
+ {id:'KLAS', name:'Las Vegas', rwy:'26L', lat:36.0863, lon:-115.1375, crs:260, len:1.6, minor:1},
+ {id:'KSEA', name:'Seattle', rwy:'34R', lat:47.4377, lon:-122.3021, crs:340, len:1.6, minor:1},
+ {id:'KPHX', name:'Phoenix', rwy:'26', lat:33.4365, lon:-111.9968, crs:260, len:1.5, minor:1},
+ {id:'KIAH', name:'Houston', rwy:'26L', lat:29.9914, lon:-95.3205, crs:265, len:1.7, minor:1},
+ {id:'KBOS', name:'Boston', rwy:'22L', lat:42.3750, lon:-70.9968, crs:225, len:1.6, minor:1},
+ {id:'KEWR', name:'Newark', rwy:'22L', lat:40.6983, lon:-74.1628, crs:225, len:1.5, minor:1},
+ {id:'KLGA', name:'New York LaGuardia', rwy:'04', lat:40.7692, lon:-73.8825, crs:40, len:1.2, minor:1},
+ {id:'KPHL', name:'Philadelphia', rwy:'27L', lat:39.8744, lon:-75.2272, crs:270, len:1.4, minor:1},
+ {id:'KIAD', name:'Washington Dulles', rwy:'01R', lat:38.9383, lon:-77.4598, crs:10, len:1.8, minor:1},
+ {id:'KDCA', name:'Washington Reagan', rwy:'01', lat:38.8438, lon:-77.0419, crs:10, len:0.9, minor:1},
+ {id:'KMSP', name:'Minneapolis', rwy:'30L', lat:44.8785, lon:-93.2070, crs:300, len:1.5, minor:1},
+ {id:'KDTW', name:'Detroit', rwy:'22R', lat:42.2236, lon:-83.3383, crs:225, len:1.9, minor:1},
+ {id:'KCLT', name:'Charlotte', rwy:'18C', lat:35.2289, lon:-80.9415, crs:185, len:1.8, minor:1},
+ {id:'KMCO', name:'Orlando', rwy:'18R', lat:28.4445, lon:-81.3081, crs:180, len:1.6, minor:1},
+ {id:'KTPA', name:'Tampa', rwy:'19L', lat:27.9870, lon:-82.5309, crs:190, len:1.4, minor:1},
+ {id:'KSAN', name:'San Diego', rwy:'27', lat:32.7336, lon:-117.1818, crs:270, len:0.8, minor:1},
+ {id:'KSLC', name:'Salt Lake City', rwy:'34L', lat:40.7767, lon:-111.9722, crs:340, len:1.5, minor:1},
+ {id:'KPDX', name:'Portland', rwy:'28R', lat:45.5876, lon:-122.5775, crs:280, len:1.5, minor:1},
+ {id:'KMSY', name:'New Orleans', rwy:'11', lat:29.9977, lon:-90.2716, crs:110, len:1.5, minor:1},
+ {id:'CYVR', name:'Vancouver', rwy:'08R', lat:49.1936, lon:-123.1983, crs:85, len:1.5, minor:1},
+ {id:'CYUL', name:'Montreal', rwy:'24R', lat:45.4781, lon:-73.7223, crs:240, len:1.8, minor:1},
+ {id:'CYYC', name:'Calgary', rwy:'35R', lat:51.0991, lon:-114.0162, crs:350, len:1.8, minor:1},
+ {id:'CYEG', name:'Edmonton', rwy:'02', lat:53.2972, lon:-113.5873, crs:20, len:1.6, minor:1},
+ {id:'CYHZ', name:'Halifax', rwy:'05', lat:44.8733, lon:-63.5212, crs:50, len:1.4, minor:1},
+ {id:'MMGL', name:'Guadalajara', rwy:'28', lat:20.5196, lon:-103.2980, crs:280, len:1.5, minor:1},
+ {id:'DNMM', name:'Lagos', rwy:'18R', lat:6.5899, lon:3.3212, crs:180, len:1.5, minor:1},
+ {id:'GMMN', name:'Casablanca', rwy:'17L', lat:33.3815, lon:-7.5928, crs:170, len:1.7, minor:1},
+ {id:'DAAG', name:'Algiers', rwy:'23', lat:36.7001, lon:3.2289, crs:230, len:1.7, minor:1},
+ {id:'DTTA', name:'Tunis', rwy:'28', lat:36.8488, lon:10.2426, crs:280, len:1.5, minor:1},
+ {id:'HAAB', name:'Addis Ababa', rwy:'25L', lat:8.9833, lon:38.8144, crs:250, len:1.9, minor:1},
+ {id:'HTDA', name:'Dar es Salaam', rwy:'05', lat:-6.8856, lon:39.1936, crs:50, len:1.4, minor:1},
+ {id:'FIMP', name:'Mauritius', rwy:'14', lat:-20.4214, lon:57.6742, crs:135, len:1.5, minor:1},
+ {id:'DGAA', name:'Accra', rwy:'03', lat:5.5951, lon:-0.1727, crs:30, len:1.4, minor:1},
+ {id:'FNLU', name:'Luanda', rwy:'05', lat:-8.8670, lon:13.2209, crs:50, len:1.6, minor:1},
+ {id:'OEJN', name:'Jeddah', rwy:'16R', lat:21.6955, lon:39.1513, crs:163, len:2.0, minor:1},
+ {id:'OERK', name:'Riyadh', rwy:'15L', lat:24.9728, lon:46.6891, crs:150, len:2.1, minor:1},
+ {id:'OMAA', name:'Abu Dhabi', rwy:'13L', lat:24.4432, lon:54.6378, crs:130, len:1.9, minor:1},
+ {id:'OKBK', name:'Kuwait', rwy:'15L', lat:29.2389, lon:47.9608, crs:150, len:1.7, minor:1},
+ {id:'OBBI', name:'Bahrain', rwy:'12L', lat:26.2779, lon:50.6199, crs:120, len:1.7, minor:1},
+ {id:'OOMS', name:'Muscat', rwy:'08L', lat:23.5908, lon:58.2692, crs:80, len:1.7, minor:1},
+ {id:'LLBG', name:'Tel Aviv', rwy:'12', lat:32.0185, lon:34.8722, crs:120, len:1.7, minor:1},
+ {id:'OJAI', name:'Amman', rwy:'24L', lat:31.7301, lon:36.0085, crs:240, len:1.8, minor:1},
+ {id:'OLBA', name:'Beirut', rwy:'17', lat:33.8350, lon:35.4869, crs:175, len:1.7, minor:1},
+ {id:'OIIE', name:'Tehran Imam Khomeini', rwy:'29R', lat:35.4107, lon:51.1705, crs:290, len:1.9, minor:1},
+ {id:'VOBL', name:'Bengaluru', rwy:'09', lat:13.1979, lon:77.6892, crs:90, len:2.0, minor:1},
+ {id:'VOMM', name:'Chennai', rwy:'07', lat:12.9854, lon:80.1564, crs:70, len:1.6, minor:1},
+ {id:'VECC', name:'Kolkata', rwy:'19R', lat:22.6687, lon:88.4494, crs:190, len:1.7, minor:1},
+ {id:'VOHS', name:'Hyderabad', rwy:'09R', lat:17.2403, lon:78.4119, crs:90, len:2.0, minor:1},
+ {id:'VCBI', name:'Colombo', rwy:'22', lat:7.1923, lon:79.8938, crs:220, len:1.8, minor:1},
+ {id:'VGHS', name:'Dhaka', rwy:'14', lat:23.8535, lon:90.3884, crs:140, len:1.6, minor:1},
+ {id:'OPKC', name:'Karachi', rwy:'25L', lat:24.9111, lon:67.1746, crs:250, len:1.6, minor:1},
+ {id:'VNKT', name:'Kathmandu', rwy:'02', lat:27.6896, lon:85.3562, crs:20, len:0.9, minor:1},
+ {id:'VTSP', name:'Phuket', rwy:'27', lat:8.1132, lon:98.3287, crs:270, len:1.4, minor:1},
+ {id:'WMKK', name:'Kuala Lumpur', rwy:'14R', lat:2.7608, lon:101.7011, crs:150, len:2.1, minor:1},
+ {id:'WIII', name:'Jakarta', rwy:'25R', lat:6.1307, lon:106.6701, crs:250, len:1.8, minor:1},
+ {id:'WADD', name:'Bali Denpasar', rwy:'09', lat:-8.7482, lon:115.1544, crs:90, len:1.5, minor:1},
+ {id:'RPLL', name:'Manila', rwy:'24', lat:14.5165, lon:121.0340, crs:240, len:1.9, minor:1},
+ {id:'VVTS', name:'Ho Chi Minh City', rwy:'25R', lat:10.8236, lon:106.6656, crs:250, len:1.7, minor:1},
+ {id:'VVNB', name:'Hanoi', rwy:'11R', lat:21.2272, lon:105.7932, crs:115, len:1.7, minor:1},
+ {id:'ZGGG', name:'Guangzhou', rwy:'02R', lat:23.3775, lon:113.2929, crs:20, len:1.9, minor:1},
+ {id:'ZUUU', name:'Chengdu', rwy:'02R', lat:30.5636, lon:103.9408, crs:20, len:1.9, minor:1},
+ {id:'ZGSZ', name:'Shenzhen', rwy:'15', lat:22.6523, lon:113.8026, crs:150, len:1.8, minor:1},
+ {id:'RCTP', name:'Taipei', rwy:'05L', lat:25.0675, lon:121.2194, crs:50, len:1.9, minor:1},
+ {id:'RJAA', name:'Tokyo Narita', rwy:'34L', lat:35.7506, lon:140.3927, crs:340, len:1.8, minor:1},
+ {id:'RJBB', name:'Osaka Kansai', rwy:'24R', lat:34.4426, lon:135.2594, crs:238, len:1.8, minor:1},
+ {id:'RJCC', name:'Sapporo', rwy:'19R', lat:42.7875, lon:141.6953, crs:190, len:1.5, minor:1},
+ {id:'RJFF', name:'Fukuoka', rwy:'16', lat:33.5929, lon:130.4476, crs:160, len:0.9, minor:1},
+ {id:'ROAH', name:'Okinawa Naha', rwy:'18', lat:26.2083, lon:127.6459, crs:180, len:1.5, minor:1},
+ {id:'RKPK', name:'Busan Gimhae', rwy:'36L', lat:35.1678, lon:128.9387, crs:358, len:1.4, minor:1},
+ {id:'UAAA', name:'Almaty', rwy:'05R', lat:43.3414, lon:77.0229, crs:50, len:2.0, minor:1},
+ {id:'UTTT', name:'Tashkent', rwy:'08L', lat:41.2554, lon:69.2626, crs:80, len:1.7, minor:1},
+ {id:'VRMM', name:'Male', rwy:'18', lat:4.2043, lon:73.5291, crs:180, len:1.5, minor:1},
+ {id:'YBBN', name:'Brisbane', rwy:'01', lat:-27.3988, lon:153.1134, crs:14, len:1.8, minor:1},
+ {id:'YPPH', name:'Perth', rwy:'03', lat:-31.9526, lon:115.9586, crs:30, len:1.7, minor:1},
+ {id:'YPAD', name:'Adelaide', rwy:'05', lat:-34.9541, lon:138.5174, crs:50, len:1.7, minor:1},
+ {id:'YPDN', name:'Darwin', rwy:'11', lat:-12.4107, lon:130.8655, crs:110, len:1.4, minor:1},
+ {id:'YBCS', name:'Cairns', rwy:'15', lat:-16.8764, lon:145.7496, crs:150, len:1.3, minor:1},
+ {id:'NZWN', name:'Wellington', rwy:'34', lat:-41.3342, lon:174.8087, crs:340, len:0.9, minor:1},
+ {id:'NZCH', name:'Christchurch', rwy:'02', lat:-43.5027, lon:172.5253, crs:20, len:1.7, minor:1},
+ {id:'NFFN', name:'Nadi', rwy:'02', lat:-17.7679, lon:177.4386, crs:20, len:1.6, minor:1},
+ {id:'NTAA', name:'Tahiti Faaa', rwy:'04', lat:-17.5646, lon:-149.6171, crs:40, len:1.7, minor:1},
+ {id:'PGUM', name:'Guam', rwy:'06L', lat:13.4759, lon:144.7826, crs:60, len:1.8, minor:1}
 ];
 
 const FIELDS = {
@@ -878,7 +1306,7 @@ function step(dt){
   S.x += vx/3600*dt; S.y += vy/3600*dt;
   S.gsp = Math.hypot(vx,vy); if(S.gsp>1) S.trk = wrap(Math.atan2(vx,vy)*R2D);
   S.trailT += dt;
-  if(S.trailT>3){ S.trailT=0; S.trail.push({x:S.x,y:S.y}); if(S.trail.length>500) S.trail.shift(); }
+  if(S.trailT>3){ S.trailT=0; S.trail.push({x:S.x,y:S.y,alt:S.alt}); if(S.trail.length>1500) S.trail.shift(); }
 }
 
 function warnings(){
@@ -1479,7 +1907,8 @@ function pick(e, which){
   let best = null, bd = 24;
   for(const a of TR){ const m = pr(a.x,a.y), d = Math.hypot(m[0]-px, m[1]-py); if(d<bd){ bd = d; best = {kind:'ac', id:a.id}; } }
   if(!best){ bd = 26;
-    for(const a of AIRPORTS){ const q = toXY(a.lat,a.lon), m = pr(q.x,q.y), d = Math.hypot(m[0]-px, m[1]-py); if(d<bd){ bd = d; best = {kind:'ap', id:a.id}; } }
+    const kk = pr(1,0)[0]-pr(0,0)[0];
+    for(const a of AIRPORTS){ if(a.minor && kk<.2) continue; const q = toXY(a.lat,a.lon), m = pr(q.x,q.y), d = Math.hypot(m[0]-px, m[1]-py); if(d<bd){ bd = d; best = {kind:'ap', id:a.id}; } }
     for(const f of FIXES){ const q = toXY(f.lat,f.lon), m = pr(q.x,q.y), d = Math.hypot(m[0]-px, m[1]-py); if(d<bd){ bd = d; best = {kind:'fix', id:f.id}; } } }
   if(best){ SELT = best; return true; }
   return false;
@@ -1662,21 +2091,23 @@ const SHAPES = {
   fighter: [[0,-22],[2,-10],[16,8],[16,12],[4,10],[3,17],[7,21],[-7,21],[-3,17],[-4,10],[-16,12],[-16,8],[-2,-10]]
 };
 function acSymbol(c, x, y, deg, sc){
-  c.save(); c.translate(x,y); c.rotate(deg*D2R); c.scale(sc,sc); c.fillStyle = '#ffd400'; c.beginPath();
+  c.save(); c.translate(x,y); c.rotate(deg*D2R); c.scale(sc,sc); c.fillStyle = CFG.plane; c.beginPath();
   SHAPES[AC.shape].forEach(([px,py],i) => i ? c.lineTo(px,py) : c.moveTo(px,py));
-  c.fill(); c.restore();
+  c.fill(); if(CFG.earth || CFG.alt){ c.strokeStyle = 'rgba(0,0,0,.8)'; c.lineWidth = 1.2; c.stroke(); } c.restore();
 }
 
 // airports, holding stacks and traffic (shared by the map and the radar)
 function inView(m, which){ return which==='wx' ? (m[1]<552 && Math.hypot(m[0]-300,m[1]-545)<450) : Math.hypot(m[0]-300,m[1]-300)<292; }
 function drawAirports(c, pr, k, which){
+  const taken = [];
   for(const a of AIRPORTS){
-    if(a.id===RWY.id || (k<.3 && a.id.startsWith('EG') && a.id!=='EGLL')) continue;
+    if(a.id===RWY.id || (k<.3 && a.id.startsWith('EG') && a.id!=='EGLL') || (a.minor && k<.2)) continue;
     const q = toXY(a.lat,a.lon), m = pr(q.x,q.y); if(!inView(m,which)) continue;
     const cr = a.crs*D2R, e = pr(q.x+Math.sin(cr)*a.len, q.y+Math.cos(cr)*a.len), hit = SELT && SELT.kind==='ap' && SELT.id===a.id;
     line(c,m[0],m[1],e[0],e[1],'#9fb3c8',Math.max(3,.03*k));
     c.strokeStyle = hit ? '#ffd400' : '#4fd8ff'; c.lineWidth = 2; c.beginPath(); c.arc(m[0],m[1],hit?11:7,0,7); c.stroke();
-    text(c,a.id,m[0]+24,m[1]-12,hit?'#ffd400':'#4fd8ff',12);
+    const lx = m[0]+24, ly = m[1]-12;
+    if(hit || !taken.some(b => Math.abs(b[0]-lx)<46 && Math.abs(b[1]-ly)<13)){ taken.push([lx,ly]); text(c,a.id,lx,ly,hit?'#ffd400':'#4fd8ff',12); }
   }
 }
 function drawStacks(c, pr, k, which){
@@ -1746,8 +2177,24 @@ function navLayer(c, pr, k, which){
   c.setLineDash([]);
   L(0,0,ux*RWY.len,uy*RWY.len,'#fff',Math.max(5,.04*k));
   const rp = pr(O0.x,O0.y); text(c,RWY.id+' '+RWY.num,rp[0]+44,rp[1]-18,'#fff',14);
-  c.fillStyle = '#35e06f';
-  for(const t of S.trail){ const q = pr(t.x,t.y); c.fillRect(q[0]-1,q[1]-1,3,3); }
+  if(CFG.alt && S.trail.length){
+    // flight-radar style path: colour follows height, green (ground) to red (40,000 ft)
+    const pts = S.trail.map(t => pr(t.x,t.y)), cur = pr(S.x,S.y);
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    for(const pass of [0,1]){
+      c.lineWidth = pass ? 3 : 5.5;
+      for(let i=1;i<=S.trail.length;i++){
+        const a = pts[i-1], b = i<S.trail.length ? pts[i] : cur, ta = S.trail[i-1], tb = i<S.trail.length ? S.trail[i] : S;
+        if(Math.hypot(a[0]-b[0],a[1]-b[1])>900) continue;
+        if(Math.max(a[0],b[0])<-10 || Math.min(a[0],b[0])>610 || Math.max(a[1],b[1])<-10 || Math.min(a[1],b[1])>610) continue;
+        c.strokeStyle = pass ? altCol((ta.alt+tb.alt)/2) : 'rgba(0,0,0,.55)';
+        c.beginPath(); c.moveTo(a[0],a[1]); c.lineTo(b[0],b[1]); c.stroke();
+      }
+    }
+  } else {
+    c.fillStyle = CFG.earth ? '#fff' : '#35e06f';
+    for(const t of S.trail){ const q = pr(t.x,t.y); c.fillRect(q[0]-1,q[1]-1,3,3); }
+  }
   drawAirports(c, pr, k, which); if(k>.8) drawStacks(c, pr, k, which);
   if(S.hold) drawHold(c, pr, k);
   if(k>.8){ drawTraffic(c, pr, k, which); drawEscort(c, pr, k, which); }
@@ -1765,7 +2212,8 @@ const qnhLine = () => `QNH ${Math.round(WX.qnh)} hPa  ${(WX.qnh*IN_PER_HPA).toFi
 function drawND(){
   const c = N, k = 270/RANGES[rng.nd], ox = 300+ndPan.x, oy = 300+ndPan.y, pr = (x,y) => [ox+(x-S.x)*k, oy-(y-S.y)*k];
   c.clearRect(0,0,600,600); c.fillStyle = '#000'; c.fillRect(0,0,600,600);
-  drawCoast(c, (lat,lon) => { const q = toXY(lat,lon); return pr(q.x,q.y); });
+  drawCoast(c, (lat,lon) => { const q = toXY(lat,lon); return pr(q.x,q.y); }, 'nd', toLL(S.x,S.y));
+  if(CFG.cities) drawCities(c, (lat,lon) => { const q = toXY(lat,lon); return pr(q.x,q.y); }, k);
   if(ndWx){ c.save(); c.beginPath(); c.arc(300,300,290,0,7); c.clip(); paintWx(c,pr,k); c.restore(); }
   c.strokeStyle = '#243040'; c.lineWidth = 1;
   for(const f of [.5,1]){ c.beginPath(); c.arc(ox,oy,270*f,0,7); c.stroke(); text(c, fmtNm(RANGES[rng.nd]*f)+' nm', ox, oy-270*f+12, '#667', 13); }
@@ -1775,6 +2223,11 @@ function drawND(){
   acSymbol(c,ox,oy,S.hdg,1);
   const ll = toLL(S.x,S.y), r = runwayPos();
   text(c,'N ▲',300,18,'#fff',15);
+  if(CFG.alt){
+    const lg = c.createLinearGradient(190,0,410,0); ALT_STOPS.forEach(([t,v]) => lg.addColorStop(t,`rgb(${v})`));
+    c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(184,548,232,42); c.fillStyle = lg; c.fillRect(190,556,220,8);
+    text(c,'0 ft',190,578,'#fff',11,'left'); text(c,'20,000',300,578,'#fff',11); text(c,'40,000 ft',410,578,'#fff',11,'right');
+  }
   text(c,`${ll.lat.toFixed(4)}, ${ll.lon.toFixed(4)}`,12,578,'#4fd8ff',15,'left');
   text(c, FLT ? `${FLT.to.id} ${Math.round(distToDest())} nm` : `RWY ${gcDist(toLL(S.x,S.y),RWY).toFixed(1)} nm`,588,578,'#4fd8ff',15,'right');
   text(c,`WIND ${String(Math.round(wind.dir)%360).padStart(3,'0')}/${Math.round(wind.spd)}`,12,20,'#fff',15,'left');
@@ -2030,8 +2483,9 @@ function proj(){ const k = 270/Z[H.z], cl = Math.max(.25, Math.cos(H.lat*D2R)); 
 function drawMap(){
   const c = M, P = proj(), k = 270/Z[H.z];
   c.fillStyle = '#000'; c.fillRect(0,0,600,600);
-  drawCoast(c, P);
-  c.fillStyle = '#35e06f'; for(const t of H.trail){ const q = P(t.lat,t.lon); c.fillRect(q[0]-1,q[1]-1,2,2); }
+  drawCoast(c, P, 'sh', {lat:H.lat, lon:H.lon});
+  if(CFG.cities) drawCities(c, P, k);
+  c.fillStyle = CFG.earth ? '#fff' : '#35e06f'; for(const t of H.trail){ const q = P(t.lat,t.lon); c.fillRect(q[0]-1,q[1]-1,2,2); }
   drawSea(c, P, k);
   let prev = [300+shPan.x,300+shPan.y];
   H.route.slice(H.wp).forEach(w => { const q = P(w.lat,w.lon); line(c,prev[0],prev[1],q[0],q[1],'#ff5cf0',2); c.strokeStyle = '#fff'; c.beginPath(); c.arc(q[0],q[1],4,0,7); c.stroke(); prev = q; });
@@ -2041,7 +2495,7 @@ function drawMap(){
     box(c,q[0]-4,q[1]-4,8,8,id===H.dest?'#ffd400':'#4fd8ff');
     if(!used.some(u => Math.abs(u[0]-q[0])<50 && Math.abs(u[1]-q[1])<14)){ used.push(q); text(c, Z[H.z]>400 ? id : p[0], q[0], q[1]-13, '#4fd8ff', 12); }
   }
-  c.save(); c.translate(300+shPan.x,300+shPan.y); c.rotate(H.hdg*D2R); c.fillStyle = '#ffd400'; c.beginPath(); c.moveTo(0,-16); c.lineTo(7,-4); c.lineTo(7,13); c.lineTo(-7,13); c.lineTo(-7,-4); c.fill(); c.restore();
+  c.save(); c.translate(300+shPan.x,300+shPan.y); c.rotate(H.hdg*D2R); c.fillStyle = CFG.ship; c.beginPath(); c.moveTo(0,-16); c.lineTo(7,-4); c.lineTo(7,13); c.lineTo(-7,13); c.lineTo(-7,-4); c.fill(); if(CFG.earth){ c.strokeStyle = 'rgba(0,0,0,.8)'; c.lineWidth = 1.2; c.stroke(); } c.restore();
   drawJet(c, P);
   const a = Math.abs(H.lat).toFixed(3)+(H.lat<0?'S':'N'), o = Math.abs(H.lon).toFixed(3)+(H.lon<0?'W':'E');
   text(c,a+'  '+o,12,578,'#4fd8ff',15,'left'); text(c,'N ▲',300,18,'#fff',15);
@@ -2369,7 +2823,7 @@ function drawJet(c, P){              // on the sea chart: the jet, plus a side v
 function drawPlane(c, pr, k){        // ships as seen on the aircraft's ND
   if(!CSG.on) return;
   const mark = (s, col, len, label) => { const q = toXY(s.lat,s.lon), m = pr(q.x,q.y); if(Math.hypot(m[0]-300,m[1]-300)>290) return; hull(c,m,s.hdg,col,len); if(label) text(c,label,m[0],m[1]+len+10,col,11); };
-  mark({lat:H.lat,lon:H.lon,hdg:H.hdg}, '#9aa6b2', 11, 'CARRIER');
+  mark({lat:H.lat,lon:H.lon,hdg:H.hdg}, CFG.ship==='#ffd400' ? '#9aa6b2' : CFG.ship, 11, 'CARRIER');
   if(k>10) CSG.escorts.forEach(e => mark(e,'#4fd8ff',6));
   ships.forEach(s => mark(s, s.hostile?'#ff4747':'#35e06f', 6, s.hostile?s.name:''));
 }
@@ -2439,6 +2893,37 @@ COAST_READY.then(ok => {   // redo the opening voyage on the detailed coast, unl
   if(!ok) say('Detailed coastline did not load (no internet?) — using the rough one');
 });
 window.SHIPSIM = {H, plan, step, left};
+})();
+</script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const COLS = [['Yellow','#ffd400'],['White','#ffffff'],['Cyan','#4fd8ff'],['Red','#ff4747'],['Orange','#ff9a2e'],['Green','#35e06f'],['Magenta','#ff5cf0'],['Black','#111111']];
+  $('altBar').style.background = 'linear-gradient(90deg,' + ALT_STOPS.map(([t,v]) => `rgb(${v}) ${t*100}%`).join(',') + ')';
+  function swatches(box, key){
+    box.innerHTML = '';
+    for(const [n,col] of COLS){ const b = document.createElement('button'); b.className = 'sw'; b.style.background = col; b.title = n; b.setAttribute('aria-label', n); b.dataset.col = col; b.onclick = () => { CFG[key] = col; sync(); }; box.appendChild(b); }
+    const i = document.createElement('input'); i.type = 'color'; i.title = 'Custom colour'; i.setAttribute('aria-label','Custom colour'); i.oninput = () => { CFG[key] = i.value; sync(); }; i.dataset.pick = '1'; box.appendChild(i);
+  }
+  function sync(){
+    $('setEarth').classList.toggle('on', CFG.earth); $('setTex').classList.toggle('on', CFG.tex); $('setAlt').classList.toggle('on', CFG.alt); $('setCities').classList.toggle('on', CFG.cities); $('setBorder').classList.toggle('on', CFG.border);
+    for(const [id,key] of [['swPlane','plane'],['swShip','ship']]){
+      $(id).querySelectorAll('.sw').forEach(b => b.classList.toggle('sel', b.dataset.col.toLowerCase()===CFG[key].toLowerCase()));
+      const p = $(id).querySelector('[data-pick]'); if(/^#[0-9a-f]{6}$/i.test(CFG[key])) p.value = CFG[key];
+    }
+    saveCfg();
+  }
+  swatches($('swPlane'),'plane'); swatches($('swShip'),'ship');
+  $('setEarth').onclick = () => { CFG.earth = !CFG.earth; sync(); };
+  $('setTex').onclick = () => { CFG.tex = !CFG.tex; sync(); };
+  $('setCities').onclick = () => { CFG.cities = !CFG.cities; sync(); };
+  $('setBorder').onclick = () => { CFG.border = !CFG.border; sync(); };
+  $('setAlt').onclick = () => { CFG.alt = !CFG.alt; sync(); };
+  $('setReset').onclick = () => { Object.assign(CFG, {earth:false, tex:true, plane:'#ffd400', ship:'#ffd400', alt:false, cities:true, border:true}); sync(); };
+  $('setClose').onclick = () => $('settings').hidden = true;
+  $('settings').addEventListener('click', e => { if(e.target===$('settings')) $('settings').hidden = true; });
+  document.querySelectorAll('.openSet').forEach(b => b.onclick = () => { sync(); $('settings').hidden = false; });
+  sync();
 })();
 </script>
 </body>
